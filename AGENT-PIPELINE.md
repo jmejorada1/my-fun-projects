@@ -265,8 +265,11 @@ pipeline are ignored and raised as open questions.
   `--unit-only` skips those tests. They do run in CI. See the
   Testcontainers note in [`backend/posts/CLAUDE.md`](backend/posts/CLAUDE.md#commands-run-from-backendposts).
 - **"Read-only" reviewers still have Bash**, which they need for
-  `git diff` and the scan script. The prompt forbids writes, but the tool
-  list can't enforce it.
+  `git diff` and the scan script. The tool list can't stop writes, so
+  [`.claude/hooks/reviewers-read-only.sh`](.claude/hooks/reviewers-read-only.sh)
+  allows them only a list of read commands. It guards against mistakes
+  and isn't a sandbox: some allowed commands can still run a program
+  (`rg --pre`, or `git diff` with an external diff driver).
 - **The dependency scan reports the whole manifest.** Any PR that
   touches `pom.xml` fails until the existing blocking CVEs are fixed.
   This is deliberate. The auditor labels such items pre-existing, so
