@@ -268,8 +268,8 @@ pipeline are ignored and raised as open questions.
   `git diff` and the scan script. The tool list can't stop writes, so
   [`.claude/hooks/reviewers-read-only.sh`](.claude/hooks/reviewers-read-only.sh)
   allows them only a list of read commands. It guards against mistakes
-  and isn't a sandbox: some allowed commands can still run a program
-  (`rg --pre`, or `git diff` with an external diff driver).
+  and isn't a sandbox: `git diff`, `log` and `show` still run any
+  external diff or textconv driver that git config already names.
 - **The dependency scan reports the whole manifest.** Any PR that
   touches `pom.xml` fails until the existing blocking CVEs are fixed.
   This is deliberate. The auditor labels such items pre-existing, so
