@@ -5,12 +5,17 @@
 # Lives in settings, not agent frontmatter: frontmatter hooks skip `claude -p`.
 
 set -f
+reviewers='code-reviewer|security-auditor|test-reviewer'
 input=$(cat)
-agent=$(jq -r '.agent_type // empty' <<<"$input")
-case "$agent" in
-  code-reviewer|security-auditor|test-reviewer) ;;
-  *) exit 0 ;;
-esac
+
+# Without jq the commands can't be checked, so fail closed for reviewers only.
+if ! agent=$(jq -r '.agent_type // empty' <<<"$input" 2>/dev/null); then
+  raw_reviewer="\"agent_type\" *: *\"($reviewers)\""
+  [[ $input =~ $raw_reviewer ]] || exit 0
+  echo "Blocked: reviewers-read-only.sh needs jq to check reviewer commands, and jq is missing or failed. Ask the user to install jq." >&2
+  exit 2
+fi
+[[ $agent =~ ^($reviewers)$ ]] || exit 0
 
 block() {
   echo "Blocked for $agent, which is read-only: $1. Use the Read, Grep and Glob tools, or a read command (git diff/log/show, grep, cat, head, tail, ls, find, wc). Quote patterns with single quotes." >&2

@@ -8,7 +8,7 @@ t() {
   local want=$1 agent=$2 cmd=$3 got
   jq -n --arg a "$agent" --arg c "$cmd" \
     '{hook_event_name:"PreToolUse",tool_name:"Bash",agent_type:$a,tool_input:{command:$c}}' |
-    "$hook" >/dev/null 2>&1
+    PATH="${hook_path:-$PATH}" "$hook" >/dev/null 2>&1
   got=$?
   if [ "$got" = "$want" ]; then pass=$((pass + 1)); else fail=$((fail + 1)); echo "FAIL want=$want got=$got [$agent] $cmd"; fi
 }
@@ -100,6 +100,18 @@ t $B $cr 'git grep -iO foo'
 # Newlines split commands
 t $B $cr $'cat a\nrm x'
 t $A $cr $'grep -n \'a\nb\' x'
+
+# Without a working jq, reviewers are blocked and everyone else is allowed
+nojq=$(mktemp -d)
+printf '#!/bin/sh\nexit 127\n' >"$nojq/jq"
+chmod +x "$nojq/jq"
+hook_path="$nojq:$PATH"
+t $B $cr 'git diff'
+t $B $sa 'ls'
+t $A spec-implementer 'git diff'
+t $A "" 'rm -rf x'
+hook_path=
+rm -rf "$nojq"
 
 echo "passed $pass, failed $fail"
 [ "$fail" = 0 ]
