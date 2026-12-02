@@ -1,5 +1,6 @@
 # Same gates as the feature pipeline, for every PR (including hand-written
-# code): changed-line coverage and a security scan. See AGENT-PIPELINE.md.
+# code): changed-line coverage and a security scan, plus the tests for the
+# pipeline's Claude Code hooks. See AGENT-PIPELINE.md.
 name: quality
 
 on:
@@ -51,6 +52,21 @@ jobs:
           name: coverage-reports
           path: .quality/
           if-no-files-found: ignore
+
+  hook-tests:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Reviewer read-only hook
+        run: bash .claude/hooks/test-reviewers-read-only.sh
+      - name: Fresh security scan hook
+        run: bash .claude/hooks/test-require-fresh-security-scan.sh
+      - name: Applied migrations hook
+        run: bash .claude/hooks/test-protect-applied-migrations.sh
+      - name: Destructive commands hook
+        run: bash .claude/hooks/test-block-destructive-commands.sh
 
   security-scan:
     runs-on: ubuntu-latest

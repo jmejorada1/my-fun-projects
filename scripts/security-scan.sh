@@ -14,6 +14,9 @@
 #   ./scripts/security-scan.sh --all               # whole repo, all manifests
 #
 # Reports: .quality/semgrep.{json,txt}, .quality/osv.{json,txt} (gitignored).
+# .quality/security-scan.stamp records the working tree and base it scanned;
+# .claude/hooks/require-fresh-security-scan.sh checks it before the
+# security-auditor agent runs.
 
 if [ -n "${ZSH_VERSION:-}" ] || { [ -n "${BASH_VERSION:-}" ] && [ "${BASH_SOURCE[0]}" != "${0}" ]; }; then
   echo "Run this directly — ./scripts/security-scan.sh — don't source it." >&2
@@ -38,7 +41,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --base) BASE_REF="${2:?--base needs a ref}"; shift 2 ;;
     --all) SCAN_ALL=1; shift ;;
-    -h|--help) sed -n '2,17p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
     *) echo "Unknown argument: $1 (see --help)" >&2; exit 2 ;;
   esac
 done
@@ -48,6 +51,9 @@ if ! docker info >/dev/null 2>&1; then
   exit 2
 fi
 mkdir -p "$OUT_DIR"
+STAMP="$OUT_DIR/security-scan.stamp"
+rm -f "$STAMP"
+SCANNED_TREE="$(worktree_hash)"
 
 MANIFESTS="backend/posts/pom.xml frontend/imdb-ui-angular/package-lock.json backend/imdb-data-python/requirements.txt"
 if [ "$SCAN_ALL" -eq 1 ]; then
@@ -139,6 +145,8 @@ EOF
   echo "  $summary (details: .quality/osv.txt)"
   echo "$summary" | grep -q 'blocking=0 ' || FAILURES="$FAILURES osv"
 fi
+
+printf 'tree=%s\nbase=%s\n' "$SCANNED_TREE" "$([ "$SCAN_ALL" -eq 1 ] && echo all || echo "$BASE_REF")" >"$STAMP"
 
 echo
 if [ -z "$FAILURES" ]; then

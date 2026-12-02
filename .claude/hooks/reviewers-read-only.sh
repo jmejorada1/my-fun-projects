@@ -71,8 +71,6 @@ check_segment() {
     file) [[ " $* " =~ \ -[a-zA-Z]*C || " $* " == *" --compile"* ]] && block "file -C writes a file" ;;
     find) [[ " $* " =~ \ -(delete|exec|execdir|ok|okdir|fprint|fprint0|fprintf|fls)\  ]] && block "find ${BASH_REMATCH[0]}" ;;
     git) shift; check_git "$@" ;;
-    ./scripts/security-scan.sh|scripts/security-scan.sh)
-      [ "$agent" = security-auditor ] || block "only security-auditor runs the scan" ;;
     *) block "'$1' isn't on the read-only list" ;;
   esac
 }

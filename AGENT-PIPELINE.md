@@ -8,6 +8,7 @@ and the same scripts run in CI on every PR.
 
 ## Table of Contents
 
+- [TL;DR](#tldr)
 - [1. Quick Start](#1-quick-start)
 - [2. How It Works](#2-how-it-works)
 - [3. The Agents](#3-the-agents)
@@ -17,6 +18,220 @@ and the same scripts run in CI on every PR.
 - [7. Writing a Requirements File](#7-writing-a-requirements-file)
 - [8. Customizing](#8-customizing)
 - [9. Limitations](#9-limitations)
+
+## TL;DR
+
+- **Your main session is the orchestrator.** `/feature-pipeline <file>`
+  loads the [`feature-pipeline` skill](.claude/skills/feature-pipeline/SKILL.md),
+  which tells the session which agent to launch, when, and what to check.
+- **Five subagents do the work:** one plans, one writes code and tests,
+  and three review in parallel without editing anything. None of them has
+  the `Agent` tool, so every handoff goes through the orchestrator
+  ([section 3](#3-the-agents)).
+- **State lives in files, not in messages.** Agents read and write
+  `docs/specs/<slug>/`. The orchestrator passes them paths
+  ([section 6](#6-outputs)).
+- **Scripts decide pass/fail.** The orchestrator re-runs the gate scripts
+  itself instead of trusting an agent's report, and CI runs the same
+  scripts ([section 4](#4-the-gate-scripts)).
+- **Fixes go back to the same agents.** Gate failures and review findings
+  go to the same implementer through `SendMessage`, and each reviewer
+  verifies its own finding IDs. After 2 rounds anything still open goes
+  to you.
+- **Hooks enforce what tool lists can't.** Reviewers' Bash is limited to
+  read commands, the implementer and planner can't commit, push, discard
+  work or delete data, the security auditor can't start until the scan
+  has run on the current code, and no session can edit a Flyway
+  migration that is already on `main` ([section 9](#9-limitations)).
+- **You step in twice:** you approve the spec (skipped with `--auto`),
+  and you commit at the end.
+
+### Who's who
+
+```mermaid
+flowchart TB
+  you(["You"]) -->|"/feature-pipeline reqs.txt"| orch
+
+  subgraph main["Main session"]
+    orch["Orchestrator<br/>feature-pipeline skill"]
+  end
+
+  subgraph agents["Subagents in .claude/agents/, none has the Agent tool"]
+    planner["spec-planner<br/>opus, writes spec.md"]
+    impl["spec-implementer<br/>sonnet, edits code and tests"]
+    subgraph reviewers["Reviewers: opus, read-only, run in parallel"]
+      sec["security-auditor"]
+      code["code-reviewer"]
+      test["test-reviewer"]
+    end
+  end
+
+  subgraph scripts["Gate scripts in scripts/"]
+    qg["quality-gate.sh<br/>changed-line coverage, also in CI"]
+    ss["security-scan.sh<br/>Semgrep + osv-scanner, also in CI"]
+    mr["mutation-report.sh<br/>report only, not in CI"]
+  end
+
+  subgraph hooks["PreToolUse hooks in .claude/settings.json"]
+    ro["reviewers-read-only.sh<br/>on every Bash call"]
+    destr["block-destructive-commands.sh<br/>on every Bash call"]
+    mig["protect-applied-migrations.sh<br/>on every Edit or Write"]
+    fresh["require-fresh-security-scan.sh<br/>on every Agent or SendMessage"]
+  end
+
+  orch -->|"Agent, then SendMessage fixes"| impl
+  orch -->|Agent| planner
+  orch -->|"Agent, then SendMessage VERIFY"| reviewers
+  orch -->|runs| qg
+  orch -->|runs| mr
+  orch -->|runs| ss
+  sec -->|"triages the results"| ss
+  ro -.->|"limits to read commands"| reviewers
+  destr -.->|"blocks commit, push, discarding work, deleting data"| impl
+  destr -.-> planner
+  mig -.->|"blocks edits to applied migrations"| impl
+  fresh -.->|"holds back until the scan is current"| sec
+```
+
+### One run, step by step
+
+The numbers match the stages in the [SKILL](.claude/skills/feature-pipeline/SKILL.md)
+and in [section 2](#2-how-it-works). The orchestrator runs
+`security-scan.sh` in both modes. With `--lite`, step 3 has no reviewer
+agents, so nobody triages the scan: any failure this change introduced
+goes to the implementer as a finding.
+
+```mermaid
+sequenceDiagram
+  actor U as You
+  participant O as Orchestrator (main session)
+  participant P as spec-planner
+  participant I as spec-implementer
+  participant G as Gate scripts
+  participant R as 3 reviewers
+
+  U->>O: /feature-pipeline reqs.txt
+  O->>O: 0. create branch feature/SLUG, save .base-ref
+
+  O->>P: 1. Agent with requirements and SPEC_DIR
+  P-->>O: spec.md
+  O->>U: checkpoint with summary and open questions
+  U-->>O: approve, revise, or stop
+  Note over U,O: skipped with --auto
+
+  O->>I: 2. Agent with SPEC_DIR and BASE_REF
+  I-->>O: done, agent ID recorded
+  O->>G: quality-gate.sh
+  opt gate red, at most 2 rounds
+    O->>I: SendMessage with the failing output
+    I-->>O: fixed
+    O->>G: quality-gate.sh again
+  end
+
+  O->>G: 3. mutation-report.sh, then security-scan.sh
+  Note over O,R: a hook blocks the auditor until the scan matches the current code
+  par in parallel
+    O->>R: security-auditor, triages the scan results
+  and
+    O->>R: code-reviewer
+  and
+    O->>R: test-reviewer, reads the mutation summary
+  end
+  R-->>O: findings S1, C1, TG1 and so on
+  O->>O: save the three reports to SPEC_DIR
+
+  loop 4. while blocking findings remain, at most 2 rounds
+    O->>I: SendMessage with the finding IDs
+    I-->>O: each ID marked Fixed, Disputed or Deferred
+    O->>G: quality-gate.sh, mutation-report.sh and security-scan.sh
+    O->>R: SendMessage VERIFY with each reviewer's IDs
+    R-->>O: verification appended to the reports
+  end
+
+  O->>U: 5. summary with links, nothing committed
+```
+
+### What the hooks allow
+
+All four hooks run for every session, including the main one. Only the
+reviewers are restricted by `reviewers-read-only.sh`, only
+`spec-implementer` and `spec-planner` by `block-destructive-commands.sh`,
+and only calls that reach `security-auditor` are checked by
+`require-fresh-security-scan.sh`.
+A hook that exits with 2 blocks the tool call, and Claude Code shows its
+message to the agent so it can try another way.
+
+```mermaid
+flowchart TD
+  subgraph bash["Bash call: reviewers-read-only.sh"]
+    b0["Any agent runs Bash"] --> b1{"Is the agent a reviewer?"}
+    b1 -->|no| ok1["exit 0: command runs"]
+    b1 -->|yes| b2{"Writes output to a file, or<br/>runs a command substitution?"}
+    b2 -->|yes| no1["exit 2: blocked,<br/>reason sent to the agent"]
+    b2 -->|no| b3{"Is every command in the line<br/>on the read-only list?"}
+    b3 -->|no| no1
+    b3 -->|yes| ok1
+  end
+
+  subgraph destructive["Bash call: block-destructive-commands.sh"]
+    d0["Any agent runs Bash"] --> d1{"Is it spec-implementer<br/>or spec-planner?"}
+    d1 -->|no| ok4["exit 0: command runs"]
+    d1 -->|yes| d2{"Does any command in the line commit,<br/>push, discard work or delete data?"}
+    d2 -->|no| ok4
+    d2 -->|yes| no4["exit 2: blocked,<br/>report it to the user instead"]
+  end
+
+  subgraph edit["Edit or Write call: protect-applied-migrations.sh"]
+    e0["Any agent edits a file"] --> e1{"Is it a Flyway file<br/>db/migration/V*__*.sql?"}
+    e1 -->|no| ok2["exit 0: edit goes ahead"]
+    e1 -->|yes| e2{"Is it already on<br/>main or origin/main?"}
+    e2 -->|no| ok2
+    e2 -->|yes| no2["exit 2: blocked,<br/>add a new V-next migration"]
+  end
+
+  subgraph agent["Agent or SendMessage call: require-fresh-security-scan.sh"]
+    a0["Orchestrator launches or<br/>messages an agent"] --> a1{"Is the target<br/>security-auditor?"}
+    a1 -->|no| ok3["exit 0: call goes ahead"]
+    a1 -->|yes| a2{"Does the scan stamp match<br/>the current working tree?"}
+    a2 -->|yes| ok3
+    a2 -->|no| no3["exit 2: blocked,<br/>run security-scan.sh first"]
+  end
+```
+
+The read-only list is mostly `git diff`, `log` and `show`, plus `grep`,
+`cat`, `ls` and `find` without `-exec` or `-delete`. No reviewer runs a
+script, including `security-scan.sh`. If `jq` is missing, the hook can't
+check commands and blocks every reviewer Bash call.
+
+The implementer and planner need to build and test, so they can't be
+limited to a list of read commands. `block-destructive-commands.sh`
+blocks specific commands instead:
+- every `git` subcommand except the read ones and `git mv`, so no
+  commit, add, push, reset, checkout, switch, restore, clean or stash
+- recursive `rm` and `find -delete`
+- the commands that delete the database: `docker-shutdown.sh --all`,
+  `k8s-shutdown.sh --all`, `docker-hard-clean.sh`,
+  `docker-clean-rebuild.sh`, `docker compose down -v`,
+  `docker volume rm` or `prune`, and `kubectl delete`
+
+It drops quotes and backslashes and checks each command in a line,
+including commands run through `bash -c`, `xargs`, `sudo` or `$( )`.
+Every session, including yours, also has `ask` rules in
+[`settings.json`](.claude/settings.json) for the commands that delete the
+database, so Claude asks before running them.
+
+Each `security-scan.sh` run writes `.quality/security-scan.stamp`: a hash
+of the working tree it scanned (HEAD, tracked changes and untracked
+files) and the base it scanned against. The hook recomputes the hash, so
+any edit after the scan blocks the auditor until the scan runs again. A
+`SendMessage` names its target by agent ID, so the hook looks the ID up
+in the session transcript to find the agent's type.
+
+[`test-reviewers-read-only.sh`](.claude/hooks/test-reviewers-read-only.sh),
+[`test-block-destructive-commands.sh`](.claude/hooks/test-block-destructive-commands.sh),
+[`test-require-fresh-security-scan.sh`](.claude/hooks/test-require-fresh-security-scan.sh)
+and [`test-protect-applied-migrations.sh`](.claude/hooks/test-protect-applied-migrations.sh)
+test these rules, and CI runs them on every PR.
 
 ## 1. Quick Start
 
@@ -41,8 +256,9 @@ requirements.txt
   → [1] spec-planner (opus)      → spec.md                      ⏸ you approve / revise
   → [2] spec-implementer (sonnet) → code + tests, task by task
           └─ orchestrator runs scripts/quality-gate.sh  (red → SendMessage back, ≤2)
-  → [3] orchestrator runs scripts/mutation-report.sh (report-only), then in parallel, read-only:
-          security-auditor (opus)  → runs scripts/security-scan.sh + logic review → security-report.md
+  → [3] orchestrator runs scripts/mutation-report.sh (report-only) and scripts/security-scan.sh,
+        then in parallel, read-only:
+          security-auditor (opus)  → triages the scan + logic review             → security-report.md
           code-reviewer (opus)     → correctness, spec, design                    → code-review.md
           test-reviewer (opus)     → edge cases, assertion quality, mutants       → test-review.md
   → [4] findings → SendMessage to the SAME implementer → gate re-run → reviewers verify their IDs (≤2 rounds)
@@ -90,7 +306,7 @@ used on its own (see [section 5](#5-triggering-options)).
 |---|---|---|---|
 | [`spec-planner`](.claude/agents/spec-planner.md) | opus | read + write the spec | Reads the requirements, the component `CLAUDE.md`s and the closest existing feature. Writes `spec.md`: requirements traceability, design, security notes, tasks (each with its tests), test plan, **alternatives and recommendations**, and open questions |
 | [`spec-implementer`](.claude/agents/spec-implementer.md) | sonnet | read + edit | Implements one task at a time, **code and tests together**, following the root [Design principles](CLAUDE.md#design-principles) (KISS, SOLID, DRY by the rule of three) and existing patterns. Works until the quality gate passes. In fix rounds it marks each finding Fixed, Disputed or Deferred |
-| [`security-auditor`](.claude/agents/security-auditor.md) | opus | **read-only** | Runs the security scan and triages every hit (real, false positive, or pre-existing). Then reviews what scanners can't see: IDOR, cross-domain `X-Domain` leaks, mass assignment, validation gaps, data exposure, security config |
+| [`security-auditor`](.claude/agents/security-auditor.md) | opus | **read-only** | Triages every hit from the security scan the orchestrator ran (real, false positive, or pre-existing). Then reviews what scanners can't see: IDOR, cross-domain `X-Domain` leaks, mass assignment, validation gaps, data exposure, security config |
 | [`code-reviewer`](.claude/agents/code-reviewer.md) | opus | **read-only** | Reviews correctness bugs, conformance to the spec's requirements, and design (simplicity, SOLID, duplication of existing code, consistency) |
 | [`test-reviewer`](.claude/agents/test-reviewer.md) | opus | **read-only** | Lists the edge cases each changed unit needs (boundaries, empty/null, max length, pagination, both domains and cross-domain, ownership, error paths, frontend states) and checks a test proves each one. Flags tests that can't fail: no assertions, mock-only, or passing with the implementation deleted. Triages each mutant that survived [`scripts/mutation-report.sh`](#scriptsmutation-reportsh-would-the-tests-catch-a-bug) |
 
@@ -192,6 +408,11 @@ Use the code-reviewer agent on this branch against main
 @agent-security-auditor review my last commit (BASE_REF HEAD~1)
 ```
 
+The security auditor only triages scan results, so the session runs
+`./scripts/security-scan.sh --base <ref>` first. If it doesn't,
+[`require-fresh-security-scan.sh`](#what-the-hooks-allow) blocks the
+launch and says to run it.
+
 To change an agent, edit its file in `.claude/agents/` directly, or ask
 Claude to update it. Claude Code picks up agent file changes automatically.
 
@@ -211,6 +432,8 @@ claude -p "/feature-pipeline docs/requirements/post-bookmarks.txt --auto" \
   works on GitHub's runners.
 - **Security scan:** changed files on PRs, the whole repo weekly (for
   newly published CVEs), and on demand.
+- **Hook tests:** on every PR, the test scripts for
+  [the hooks that enforce the pipeline's rules](#what-the-hooks-allow).
 
 ## 6. Outputs
 
@@ -265,13 +488,27 @@ pipeline are ignored and raised as open questions.
   `--unit-only` skips those tests. They do run in CI. See the
   Testcontainers note in [`backend/posts/CLAUDE.md`](backend/posts/CLAUDE.md#commands-run-from-backendposts).
 - **"Read-only" reviewers still have Bash**, which they need for
-  `git diff` and the scan script. The tool list can't stop writes, so
+  `git diff`. The tool list can't stop writes, so
   [`.claude/hooks/reviewers-read-only.sh`](.claude/hooks/reviewers-read-only.sh)
   allows them only a list of read commands. It guards against mistakes
   and isn't a sandbox: `git diff`, `log` and `show` still run any
   external diff or textconv driver that git config already names.
+- **The destructive-command hook lists what to block,** so a command it
+  doesn't know about gets through: a script that runs `git push`
+  internally, or `python -c` with a delete call. It also blocks a few
+  harmless commands, like `rm -rf target/`; the agent is told to use
+  `mvn clean` or `npm ci` instead.
+- **The fresh-scan hook checks that a scan ran, not how.**
+  [`require-fresh-security-scan.sh`](.claude/hooks/require-fresh-security-scan.sh)
+  doesn't compare the scan's base with the auditor's `BASE_REF`; the
+  auditor checks `base=` in the stamp itself. A `SendMessage` whose agent
+  ID isn't in the session transcript is let through. A change to any
+  file git doesn't ignore, docs included, makes the scan stale.
 - **The dependency scan reports the whole manifest.** Any PR that
   touches `pom.xml` fails until the existing blocking CVEs are fixed.
   This is deliberate. The auditor labels such items pre-existing, so
   they don't block the agent pipeline, but they do block CI.
-- **Agents don't commit, push, or open PRs.**
+- **Agents don't commit, push, or open PRs.** The hooks above enforce
+  that locally. On GitHub, `main` is protected for everyone, admins
+  included: no force pushes or deletion, and `coverage-gate` and
+  `security-scan` must pass before a merge.
