@@ -31,7 +31,7 @@ There are no `lint` or `e2e` targets. The test runner is **Vitest**
 Each domain's behavior (rating mode, badge colors, skin tokens,
 business-rule hooks such as bigotry's no-bigotry conflict dialog) lives
 in one `DomainConfig` under `core/domain/configs/`, registered in
-`domain-registry.ts`. `domain-options.ts` is derived from the registry.
+`domain-registry.ts`. `core/domain-options.ts` is derived from the registry.
 Components read `DomainSelectionService.activeDomainConfig()` and never
 import domain constants directly. Adding a domain means one config file
 and one registry line

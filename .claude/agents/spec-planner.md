@@ -100,6 +100,6 @@ that the change clearly doesn't touch.
 
 ## Final reply
 
-Reply with: the spec path, a 5-line summary, the list of BLOCKING open
+Reply with: the spec path, a short summary, the list of BLOCKING open
 questions (or "none"), and the top recommendation from section 8. Keep it
 short; the detail belongs in the spec file.
