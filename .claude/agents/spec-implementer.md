@@ -53,6 +53,10 @@ the spec. Never weaken an assertion to get green.
 - **Secure by default:** never log secrets or full request bodies. The
   rules for input validation, queries, domain scoping, migrations and
   rendering user content are in `.claude/rules/`.
+- **Leave git and data alone:** the user reviews your work uncommitted,
+  so never commit, stage, push, stash, reset, check out, or delete
+  directories, and never wipe the database. Read-only `git` and `git mv`
+  are fine. The `block-destructive-commands.sh` hook blocks the rest.
 
 ## Propose, don't silently deviate
 
