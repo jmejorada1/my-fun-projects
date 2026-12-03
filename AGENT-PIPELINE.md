@@ -153,50 +153,19 @@ sequenceDiagram
 
 ### What the hooks allow
 
-All four hooks run for every session, including the main one. Only the
-reviewers are restricted by `reviewers-read-only.sh`, only
-`spec-implementer` and `spec-planner` by `block-destructive-commands.sh`,
-and only calls that reach `security-auditor` are checked by
-`require-fresh-security-scan.sh`.
-A hook that exits with 2 blocks the tool call, and Claude Code shows its
-message to the agent so it can try another way.
+All four hooks run for every session, including the main one, but each
+acts only on the calls in its "Applies to" column. A hook that exits
+with 2 blocks the tool call, and Claude Code shows its message to the
+agent so it can try another way.
 
-```mermaid
-flowchart TD
-  subgraph bash["Bash call: reviewers-read-only.sh"]
-    b0["Any agent runs Bash"] --> b1{"Is the agent a reviewer?"}
-    b1 -->|no| ok1["exit 0: command runs"]
-    b1 -->|yes| b2{"Writes output to a file, or<br/>runs a command substitution?"}
-    b2 -->|yes| no1["exit 2: blocked,<br/>reason sent to the agent"]
-    b2 -->|no| b3{"Is every command in the line<br/>on the read-only list?"}
-    b3 -->|no| no1
-    b3 -->|yes| ok1
-  end
+| Hook | Checks | Applies to | Blocks the call when | Tells the agent |
+|---|---|---|---|---|
+| [`reviewers-read-only.sh`](.claude/hooks/reviewers-read-only.sh) | Bash | the three reviewers | the line writes output to a file, runs a command substitution, or runs any command not on the read-only list | why it was blocked |
+| [`block-destructive-commands.sh`](.claude/hooks/block-destructive-commands.sh) | Bash | `spec-implementer`, `spec-planner` | any command in the line commits, pushes, discards work or deletes data | report it to the user instead |
+| [`protect-applied-migrations.sh`](.claude/hooks/protect-applied-migrations.sh) | Edit, Write | every agent | the file is a Flyway `db/migration/V*__*.sql` already on `main` or `origin/main` | add a new V-next migration |
+| [`require-fresh-security-scan.sh`](.claude/hooks/require-fresh-security-scan.sh) | Agent, SendMessage | calls that target `security-auditor` | the scan stamp doesn't match the current working tree | run `security-scan.sh` first |
 
-  subgraph destructive["Bash call: block-destructive-commands.sh"]
-    d0["Any agent runs Bash"] --> d1{"Is it spec-implementer<br/>or spec-planner?"}
-    d1 -->|no| ok4["exit 0: command runs"]
-    d1 -->|yes| d2{"Does any command in the line commit,<br/>push, discard work or delete data?"}
-    d2 -->|no| ok4
-    d2 -->|yes| no4["exit 2: blocked,<br/>report it to the user instead"]
-  end
-
-  subgraph edit["Edit or Write call: protect-applied-migrations.sh"]
-    e0["Any agent edits a file"] --> e1{"Is it a Flyway file<br/>db/migration/V*__*.sql?"}
-    e1 -->|no| ok2["exit 0: edit goes ahead"]
-    e1 -->|yes| e2{"Is it already on<br/>main or origin/main?"}
-    e2 -->|no| ok2
-    e2 -->|yes| no2["exit 2: blocked,<br/>add a new V-next migration"]
-  end
-
-  subgraph agent["Agent or SendMessage call: require-fresh-security-scan.sh"]
-    a0["Orchestrator launches or<br/>messages an agent"] --> a1{"Is the target<br/>security-auditor?"}
-    a1 -->|no| ok3["exit 0: call goes ahead"]
-    a1 -->|yes| a2{"Does the scan stamp match<br/>the current working tree?"}
-    a2 -->|yes| ok3
-    a2 -->|no| no3["exit 2: blocked,<br/>run security-scan.sh first"]
-  end
-```
+Any call a hook doesn't block (exit 0) goes ahead unchanged.
 
 The read-only list is mostly `git diff`, `log` and `show`, plus `grep`,
 `cat`, `ls` and `find` without `-exec` or `-delete`. No reviewer runs a
