@@ -2,6 +2,20 @@
   "permissions": {
     "deny": [
       "Read(./.env)"
+    ],
+    "ask": [
+      "Bash(./scripts/docker-shutdown.sh --all:*)",
+      "Bash(scripts/docker-shutdown.sh --all:*)",
+      "Bash(./scripts/k8s-shutdown.sh --all:*)",
+      "Bash(scripts/k8s-shutdown.sh --all:*)",
+      "Bash(./scripts/docker-hard-clean.sh:*)",
+      "Bash(scripts/docker-hard-clean.sh:*)",
+      "Bash(./scripts/docker-clean-rebuild.sh:*)",
+      "Bash(scripts/docker-clean-rebuild.sh:*)",
+      "Bash(docker compose down -v:*)",
+      "Bash(docker compose down --volumes:*)",
+      "Bash(docker volume rm:*)",
+      "Bash(docker volume prune:*)"
     ]
   },
   "hooks": {
@@ -12,6 +26,28 @@
           {
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/protect-applied-migrations.sh"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/reviewers-read-only.sh"
+          },
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/block-destructive-commands.sh"
+          }
+        ]
+      },
+      {
+        "matcher": "Agent|SendMessage",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/require-fresh-security-scan.sh"
           }
         ]
       }

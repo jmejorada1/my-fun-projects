@@ -79,12 +79,16 @@ and escalate to the user.
 
 **Full mode:** first run `./scripts/mutation-report.sh --base <BASE_REF>`
 yourself. It's report-only and takes a few minutes (longer for frontend
-changes); `test-reviewer` reads its summary. Then, in one message, launch
-`security-auditor`,
-`code-reviewer` and `test-reviewer` **in parallel** (all in the
-foreground), each with `SPEC_DIR` and `BASE_REF`. Record all three agent
-IDs. Save each final reply verbatim to `SPEC_DIR/security-report.md`,
-`SPEC_DIR/code-review.md` and `SPEC_DIR/test-review.md`.
+changes); `test-reviewer` reads its summary. Then run
+`./scripts/security-scan.sh --base <BASE_REF>` and record its result line
+for the summary. `security-auditor` triages its output, and the
+`require-fresh-security-scan.sh` hook blocks launching or messaging the
+auditor until the scan has run on the current code. Then, in one message,
+launch `security-auditor`, `code-reviewer` and `test-reviewer` **in
+parallel** (all in the foreground), each with `SPEC_DIR` and `BASE_REF`.
+Record all three agent IDs. Save each final reply verbatim to
+`SPEC_DIR/security-report.md`, `SPEC_DIR/code-review.md` and
+`SPEC_DIR/test-review.md`.
 
 **Lite mode:** run `./scripts/security-scan.sh --base <BASE_REF>`
 yourself. Treat any failing result that was introduced by this change as
@@ -103,7 +107,7 @@ If any exist:
 1. SendMessage them to the **same implementer**, with the report paths
    and the IDs to address. Send Low findings too, marked optional.
 2. When it replies, re-run `quality-gate.sh` yourself, and in full mode
-   `mutation-report.sh` too.
+   `mutation-report.sh` and `security-scan.sh` too.
 3. SendMessage each reviewer with `VERIFY: <its finding IDs>`, in
    parallel. In lite mode, re-run `security-scan.sh` instead. Append the
    verification results to the report files.
@@ -119,8 +123,10 @@ resume), launch a fresh agent and tell it to read
 ## 5. Final summary (you write this; no agent)
 
 - A result line per stage: spec, implement (gate result per component
-  vs. target), review (findings by severity: found / fixed / deferred /
-  disputed), and fix rounds used.
+  vs. target), review (the last security scan result, and findings by
+  severity: found / fixed / deferred / disputed), and fix rounds used.
+- Scan hits the auditor triaged as false positives. CI still fails on
+  them, so they need a fix or a suppression before the PR.
 - Links to `spec.md`, `implementation-notes.md`, `security-report.md`,
   `code-review.md`, `test-review.md`, and the `.quality/` reports.
 - Assumptions made under `--auto`, deviations, deferred and disputed
@@ -134,3 +140,5 @@ resume), launch a fresh agent and tell it to read
 - Never do an agent's work yourself when a stage fails. Send a precise fix
   request, or escalate. Running the gate scripts and saving reports is
   your job.
+- If a hook blocks a call, do what its message says. Never work around
+  it.

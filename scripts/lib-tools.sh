@@ -1,5 +1,6 @@
-# Shared helpers for quality-gate.sh and security-scan.sh. Source it, don't
-# run it. Expects ROOT_DIR to be set and the caller to have cd'd there.
+# Shared helpers for quality-gate.sh, security-scan.sh and the
+# require-fresh-security-scan.sh hook. Source it, don't run it. Expects
+# ROOT_DIR to be set and the caller to have cd'd there.
 
 VENV_DIR="$ROOT_DIR/.venv-tools"
 TOOLS_REQUIREMENTS="$ROOT_DIR/scripts/requirements-tools.txt"
@@ -33,6 +34,17 @@ resolve_base() {
 # untracked (not ignored).
 changed_files() {
   { git diff --name-only "$1"; git ls-files --others --exclude-standard; } | sort -u
+}
+
+# One hash for the working tree: HEAD, every tracked change, and every
+# untracked (not ignored) file. Any edit since a scan changes it.
+worktree_hash() {
+  {
+    git rev-parse HEAD
+    git diff HEAD --binary --no-ext-diff --no-textconv
+    git ls-files --others --exclude-standard
+    git ls-files --others --exclude-standard -z | xargs -0 git hash-object --
+  } | git hash-object --stdin
 }
 
 # Maps changed files to component names: posts, frontend, loaders.
