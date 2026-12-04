@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # PreToolUse hook (Agent|SendMessage, see .claude/settings.json): blocks
-# launching or messaging security-auditor until scripts/security-scan.sh has
+# launching or messaging security-auditor until scripts/quality/security-scan.sh has
 # run on the current working tree, so the auditor never triages missing or
 # stale results. It checks that the scan ran, not what it found.
 
@@ -32,8 +32,8 @@ reaches_auditor() {
 reaches_auditor || exit 0
 
 ROOT_DIR=${CLAUDE_PROJECT_DIR:-$PWD}
-cd "$ROOT_DIR" && source scripts/lib-tools.sh || {
-  echo "Blocked: require-fresh-security-scan.sh couldn't load scripts/lib-tools.sh from $ROOT_DIR." >&2
+cd "$ROOT_DIR" && source scripts/quality/lib-tools.sh || {
+  echo "Blocked: require-fresh-security-scan.sh couldn't load scripts/quality/lib-tools.sh from $ROOT_DIR." >&2
   exit 2
 }
 
@@ -42,5 +42,5 @@ scanned=$(sed -n 's/^tree=//p' "$OUT_DIR/security-scan.stamp" 2>/dev/null)
 
 reason="the code changed since the last scan"
 [ -n "$scanned" ] || reason="no scan result was found"
-echo "Blocked: $auditor triages the results of scripts/security-scan.sh, and $reason. Run ./scripts/security-scan.sh --base <BASE_REF> yourself, then retry." >&2
+echo "Blocked: $auditor triages the results of scripts/quality/security-scan.sh, and $reason. Run ./scripts/quality/security-scan.sh --base <BASE_REF> yourself, then retry." >&2
 exit 2

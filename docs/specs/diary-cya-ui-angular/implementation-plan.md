@@ -53,8 +53,8 @@ lands, so nothing falls between phases.
 
 **Deployable means:**
 
-- `./scripts/quality-gate.sh` passes (85% of changed lines covered) and
-  `./scripts/security-scan.sh` is clean, locally and in CI.
+- `./scripts/quality/quality-gate.sh` passes (85% of changed lines covered) and
+  `./scripts/quality/security-scan.sh` is clean, locally and in CI.
 - `./scripts/docker-run.sh` brings the whole stack up, and the phase's
   manual checks pass on it.
 - The IMDB Angular app still works: its tests pass, and a post can be
@@ -217,9 +217,9 @@ needs `--force`.
 
 **Changes, quality and docs**
 
-- `scripts/quality-gate.sh`: component `diary-ui-angular` (`ng test
+- `scripts/quality/quality-gate.sh`: component `diary-ui-angular` (`ng test
   --coverage`, Cobertura), and its path in `touched_components` in
-  `scripts/lib-tools.sh`. `.github/workflows/quality.yml`: `npm ci` and
+  `scripts/quality/lib-tools.sh`. `.github/workflows/quality.yml`: `npm ci` and
   tests for the new app, its lockfile in the npm cache paths.
   `mutation-report.sh` runs Stryker on it
   ([T16](spec.md#6-implementation-tasks)).

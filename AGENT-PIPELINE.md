@@ -66,7 +66,7 @@ flowchart TB
     end
   end
 
-  subgraph scripts["Gate scripts in scripts/"]
+  subgraph scripts["Gate scripts in scripts/quality/"]
     qg["quality-gate.sh<br/>changed-line coverage, also in CI"]
     ss["security-scan.sh<br/>Semgrep + osv-scanner, also in CI"]
     mr["mutation-report.sh<br/>report only, not in CI"]
@@ -224,8 +224,8 @@ requirements.txt
   → branch feature/<slug>, base commit saved to .base-ref
   → [1] spec-planner (opus)      → spec.md                      ⏸ you approve / revise
   → [2] spec-implementer (sonnet) → code + tests, task by task
-          └─ orchestrator runs scripts/quality-gate.sh  (red → SendMessage back, ≤2)
-  → [3] orchestrator runs scripts/mutation-report.sh (report-only) and scripts/security-scan.sh,
+          └─ orchestrator runs scripts/quality/quality-gate.sh  (red → SendMessage back, ≤2)
+  → [3] orchestrator runs scripts/quality/mutation-report.sh (report-only) and scripts/quality/security-scan.sh,
         then in parallel, read-only:
           security-auditor (opus)  → triages the scan + logic review             → security-report.md
           code-reviewer (opus)     → correctness, spec, design                    → code-review.md
@@ -245,7 +245,7 @@ Design choices, and why:
   derives edge cases again from the code itself, because branches added
   while coding aren't in the plan.
 - **Scripts decide pass/fail.** Coverage and scanner results are measured
-  by `scripts/quality-gate.sh` and `scripts/security-scan.sh`, not judged
+  by `scripts/quality/quality-gate.sh` and `scripts/quality/security-scan.sh`, not judged
   by an LLM. The orchestrator re-runs them itself instead of trusting an
   agent's report, and CI runs them on every PR, including code written by
   hand.
@@ -277,7 +277,7 @@ used on its own (see [section 5](#5-triggering-options)).
 | [`spec-implementer`](.claude/agents/spec-implementer.md) | sonnet | read + edit | Implements one task at a time, **code and tests together**, following the root [Design principles](CLAUDE.md#design-principles) (KISS, SOLID, DRY by the rule of three) and existing patterns. Works until the quality gate passes. In fix rounds it marks each finding Fixed, Disputed or Deferred |
 | [`security-auditor`](.claude/agents/security-auditor.md) | opus | **read-only** | Triages every hit from the security scan the orchestrator ran (real, false positive, or pre-existing). Then reviews what scanners can't see: IDOR, cross-domain `X-Domain` leaks, mass assignment, validation gaps, data exposure, security config |
 | [`code-reviewer`](.claude/agents/code-reviewer.md) | opus | **read-only** | Reviews correctness bugs, conformance to the spec's requirements, and design (simplicity, SOLID, duplication of existing code, consistency) |
-| [`test-reviewer`](.claude/agents/test-reviewer.md) | opus | **read-only** | Lists the edge cases each changed unit needs (boundaries, empty/null, max length, pagination, both domains and cross-domain, ownership, error paths, frontend states) and checks a test proves each one. Flags tests that can't fail: no assertions, mock-only, or passing with the implementation deleted. Triages each mutant that survived [`scripts/mutation-report.sh`](#scriptsmutation-reportsh-would-the-tests-catch-a-bug) |
+| [`test-reviewer`](.claude/agents/test-reviewer.md) | opus | **read-only** | Lists the edge cases each changed unit needs (boundaries, empty/null, max length, pagination, both domains and cross-domain, ownership, error paths, frontend states) and checks a test proves each one. Flags tests that can't fail: no assertions, mock-only, or passing with the implementation deleted. Triages each mutant that survived [`scripts/quality/mutation-report.sh`](#scriptsmutation-reportsh-would-the-tests-catch-a-bug) |
 
 Sonnet does the implementing because that stage uses the most tokens and
 is following a detailed, approved spec. Opus handles the judgment-heavy
@@ -290,12 +290,12 @@ The two gate scripts work locally, in the pipeline, and in CI
 mutation report runs only locally and in the pipeline. Reports go to
 `.quality/`, which is gitignored.
 
-### `scripts/quality-gate.sh`: coverage of changed lines
+### `scripts/quality/quality-gate.sh`: coverage of changed lines
 
 ```bash
-./scripts/quality-gate.sh                         # vs. main, 85%, touched components only
-./scripts/quality-gate.sh --base <ref> --threshold 90
-./scripts/quality-gate.sh --unit-only             # skip Testcontainers-backed posts tests
+./scripts/quality/quality-gate.sh                         # vs. main, 85%, touched components only
+./scripts/quality/quality-gate.sh --base <ref> --threshold 90
+./scripts/quality/quality-gate.sh --unit-only             # skip Testcontainers-backed posts tests
 ```
 
 The script runs each touched component's full test suite with coverage,
@@ -313,11 +313,11 @@ existing code doesn't block new work.
 Python tools (diff-cover, pytest) are installed automatically into
 `.venv-tools/` on the first run.
 
-### `scripts/security-scan.sh`: known-pattern and known-CVE scan
+### `scripts/quality/security-scan.sh`: known-pattern and known-CVE scan
 
 ```bash
-./scripts/security-scan.sh                 # changed files vs. main
-./scripts/security-scan.sh --all           # whole repo (CI runs this weekly)
+./scripts/quality/security-scan.sh                 # changed files vs. main
+./scripts/quality/security-scan.sh --all           # whole repo (CI runs this weekly)
 ```
 
 Both scanners run in pinned Docker images, so nothing is installed
@@ -331,12 +331,12 @@ locally:
 Scanners find patterns, not logic flaws. That's why the
 `security-auditor` still reviews authorization and domain scoping by hand.
 
-### `scripts/mutation-report.sh`: would the tests catch a bug?
+### `scripts/quality/mutation-report.sh`: would the tests catch a bug?
 
 ```bash
-./scripts/mutation-report.sh                       # changed files vs. main
-./scripts/mutation-report.sh --base <ref>
-./scripts/mutation-report.sh --all [posts|frontend] # whole-codebase baseline
+./scripts/quality/mutation-report.sh                       # changed files vs. main
+./scripts/quality/mutation-report.sh --base <ref>
+./scripts/quality/mutation-report.sh --all [posts|frontend] # whole-codebase baseline
 ```
 
 Coverage shows which lines ran; mutation testing shows whether a test
@@ -378,7 +378,7 @@ Use the code-reviewer agent on this branch against main
 ```
 
 The security auditor only triages scan results, so the session runs
-`./scripts/security-scan.sh --base <ref>` first. If it doesn't,
+`./scripts/quality/security-scan.sh --base <ref>` first. If it doesn't,
 [`require-fresh-security-scan.sh`](#what-the-hooks-allow) blocks the
 launch and says to run it.
 

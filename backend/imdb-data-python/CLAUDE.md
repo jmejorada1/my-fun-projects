@@ -8,7 +8,7 @@ and failure behavior. This file covers only what it doesn't.
   `import_standard_data.py`. Tests go in `tests/` (pytest; none exist
   yet). Mock the `psycopg2` connection rather than needing Postgres. Run
   them with `pip install -r requirements-dev.txt && python -m pytest`,
-  or through `scripts/quality-gate.sh loaders`.
+  or through `scripts/quality/quality-gate.sh loaders`.
 - They normally run as the compose `tools` services (see root
   `CLAUDE.md`). The README's venv setup is only for running a script
   directly against the host-published Postgres port.

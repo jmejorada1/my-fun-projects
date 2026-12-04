@@ -783,7 +783,7 @@ CORS origin, precheck) ([Q21](#q21)).
 - [ ] T13 — Login and Timeline (filters, search, badges) — [R1, R2, R7, R9](#2-requirements-traceability), [A2, A4](#81-suggestions) — tests: filters combine, including the response-tag and outcome filters; "logged N days later" appears only when the gap is a day or more; "needs details" badge; markup in an entry renders as text
 - [ ] T14 — Log and edit entry: quick capture, person picker with inline add, the optional first response, the Lessons panel, screenshots by picker, drag and drop and paste — [R1–R5, R7, R9](#2-requirements-traceability), [A1, A3–A6](#81-suggestions) — tests: saves with only the three required fields; a filled-in "My response" is saved as the first response; the Lessons panel shows the newest five outcomes and "next time" notes for the picked person (primary or involved), and nothing for a new person; paste adds a screenshot; a failed upload or response save offers a retry and keeps the entry; a slug conflict retries with a suffix
 - [ ] T15 — Entry detail (screenshots with hash, responses with tags, status, outcome and "next time", history) and People pages — [R5, R7, R9, N3](#2-requirements-traceability), [A5, A7](#81-suggestions) — tests: history lists earlier versions of entries and responses; status comes from the latest response that has one; adding an outcome to an existing response records a revision; a person's page counts outcomes and lists their lessons; the tag picker shows each group separately; adding a tag asks for its group, including a new one; a reused tag suggests the group it was last saved with; chips show their group's color, sign and name; a person's page includes entries where they're involved, a witness or the source, and counts my response tags
-- [ ] T16 — `scripts/quality-gate.sh` component `diary-ui-angular` (`ng test --coverage`, Cobertura) and its path in `touched_components` (`scripts/lib-tools.sh`); `.github/workflows/quality.yml` (`npm ci` for the new app, its lockfile in the npm cache paths); `scripts/mutation-report.sh` covers it with Stryker as for the IMDB app — [N4](#2-requirements-traceability)
+- [ ] T16 — `scripts/quality/quality-gate.sh` component `diary-ui-angular` (`ng test --coverage`, Cobertura) and its path in `touched_components` (`scripts/quality/lib-tools.sh`); `.github/workflows/quality.yml` (`npm ci` for the new app, its lockfile in the npm cache paths); `scripts/quality/mutation-report.sh` covers it with Stryker as for the IMDB app — [N4](#2-requirements-traceability)
 - [ ] T17 — Docs: app `README.md` with the "Using it for real" checklist ([A16](#81-suggestions)) and backup and restore steps; app `CLAUDE.md`; root `CLAUDE.md` component table and "What this is"; root `README.md`; `OVERALL-ARCHITECTURE.md`; add `frontend/diary-cya-ui-angular/src/**` to the `paths` of `.claude/rules/frontend-security.md` and `solid-angular.md`, and make their wording cover both Angular apps — [N4](#2-requirements-traceability)
 
 **Phase 2** (after Phase 1 ships and [Q13](#q13)–[Q17](#q17) are answered; listed for sizing only)
@@ -826,7 +826,7 @@ app README.
 **Regression:** the IMDB Angular app's create, edit and delete flows are
 unchanged (existing tests), and `k8s-verify-static.sh` still passes.
 
-`scripts/quality-gate.sh` enforces 85% coverage of changed lines in
+`scripts/quality/quality-gate.sh` enforces 85% coverage of changed lines in
 `posts` and `diary-ui-angular`.
 
 ## 8. Alternatives & Recommendations

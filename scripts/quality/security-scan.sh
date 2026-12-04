@@ -9,9 +9,9 @@
 # the security-auditor agent (or a human).
 #
 # Usage:
-#   ./scripts/security-scan.sh                     # changed files vs. main
-#   ./scripts/security-scan.sh --base origin/main
-#   ./scripts/security-scan.sh --all               # whole repo, all manifests
+#   ./scripts/quality/security-scan.sh                     # changed files vs. main
+#   ./scripts/quality/security-scan.sh --base origin/main
+#   ./scripts/quality/security-scan.sh --all               # whole repo, all manifests
 #
 # Reports: .quality/semgrep.{json,txt}, .quality/osv.{json,txt} (gitignored).
 # .quality/security-scan.stamp records the working tree and base it scanned;
@@ -19,14 +19,14 @@
 # security-auditor agent runs.
 
 if [ -n "${ZSH_VERSION:-}" ] || { [ -n "${BASH_VERSION:-}" ] && [ "${BASH_SOURCE[0]}" != "${0}" ]; }; then
-  echo "Run this directly — ./scripts/security-scan.sh — don't source it." >&2
+  echo "Run this directly — ./scripts/quality/security-scan.sh — don't source it." >&2
   return 1 2>/dev/null || exit 1
 fi
 
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+ROOT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 cd "$ROOT_DIR"
 source "$SCRIPT_DIR/lib-tools.sh"
 

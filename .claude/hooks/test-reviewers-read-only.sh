@@ -62,10 +62,10 @@ t $B $cr 'sort -o out a.txt'
 t $B $cr 'X=1 cat a'
 t $B $cr 'cat a | sh'
 t $B $cr 'cat a; python3 -c 1'
-t $B $sa './scripts/security-scan.sh'
-t $B $cr './scripts/security-scan.sh'
-t $B $tr 'scripts/security-scan.sh'
-t $B $cr './scripts/quality-gate.sh'
+t $B $sa './scripts/quality/security-scan.sh'
+t $B $cr './scripts/quality/security-scan.sh'
+t $B $tr 'scripts/quality/security-scan.sh'
+t $B $cr './scripts/quality/quality-gate.sh'
 
 # sed is no longer allowed
 t $B $cr "sed -n '1,20p' a.txt"

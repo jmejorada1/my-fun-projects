@@ -1,6 +1,6 @@
 ---
 name: security-auditor
-description: Read-only security review of a feature's changes. Triages the results of scripts/security-scan.sh (Semgrep + osv-scanner), which the caller runs first, and reviews what scanners can't see (authorization, IDOR, cross-domain leaks, mass assignment). Reports findings and never edits code. Use as a stage-3 reviewer in the feature pipeline, or on any diff that needs a security pass.
+description: Read-only security review of a feature's changes. Triages the results of scripts/quality/security-scan.sh (Semgrep + osv-scanner), which the caller runs first, and reviews what scanners can't see (authorization, IDOR, cross-domain leaks, mass assignment). Reports findings and never edits code. Use as a stage-3 reviewer in the feature pipeline, or on any diff that needs a security pass.
 tools: Read, Grep, Glob, Bash
 model: opus
 color: red

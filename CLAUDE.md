@@ -78,11 +78,11 @@ does, tell the user and wait. Don't relaunch it yourself.
 
 ## Quality gates and feature pipeline
 
-- `./scripts/quality-gate.sh [--unit-only]`: runs the touched components'
+- `./scripts/quality/quality-gate.sh [--unit-only]`: runs the touched components'
   tests and fails if under 85% of lines changed since `main` are covered.
-- `./scripts/security-scan.sh`: Semgrep plus osv-scanner, run in Docker.
+- `./scripts/quality/security-scan.sh`: Semgrep plus osv-scanner, run in Docker.
 - CI runs both on every PR.
-- `./scripts/mutation-report.sh [--all]`: report-only mutation testing
+- `./scripts/quality/mutation-report.sh [--all]`: report-only mutation testing
   (PIT, Stryker) of changed files. Local and pipeline only, not CI.
 - `/feature-pipeline <requirements-file>` runs spec → implement+tests →
   parallel security/code/test review → fixes, using `.claude/agents/`. See

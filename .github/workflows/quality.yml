@@ -45,7 +45,7 @@ jobs:
       - name: Coverage gate (≥85% of changed lines)
         env:
           BASE_REF: ${{ github.base_ref }}
-        run: ./scripts/quality-gate.sh --base "origin/$BASE_REF"
+        run: ./scripts/quality/quality-gate.sh --base "origin/$BASE_REF"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -81,9 +81,9 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         run: |
           if [ "$EVENT_NAME" = "pull_request" ]; then
-            ./scripts/security-scan.sh --base "origin/$BASE_REF"
+            ./scripts/quality/security-scan.sh --base "origin/$BASE_REF"
           else
-            ./scripts/security-scan.sh --all
+            ./scripts/quality/security-scan.sh --all
           fi
       - uses: actions/upload-artifact@v7
         if: always()

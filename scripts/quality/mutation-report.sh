@@ -5,22 +5,22 @@
 # Pipeline and local use only: too slow for CI.
 #
 # Usage:
-#   ./scripts/mutation-report.sh                        # changed files vs. main
-#   ./scripts/mutation-report.sh --base <ref>
-#   ./scripts/mutation-report.sh --all [posts|frontend] # whole-codebase baseline
+#   ./scripts/quality/mutation-report.sh                        # changed files vs. main
+#   ./scripts/quality/mutation-report.sh --base <ref>
+#   ./scripts/quality/mutation-report.sh --all [posts|frontend] # whole-codebase baseline
 #
 # Report: .quality/mutation-summary.md, plus the raw mutation-posts.xml and
 # mutation-frontend.json and each tool's log (gitignored).
 
 if [ -n "${ZSH_VERSION:-}" ] || { [ -n "${BASH_VERSION:-}" ] && [ "${BASH_SOURCE[0]}" != "${0}" ]; }; then
-  echo "Run this directly — ./scripts/mutation-report.sh — don't source it." >&2
+  echo "Run this directly — ./scripts/quality/mutation-report.sh — don't source it." >&2
   return 1 2>/dev/null || exit 1
 fi
 
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+ROOT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 cd "$ROOT_DIR"
 source "$SCRIPT_DIR/lib-tools.sh"
 
