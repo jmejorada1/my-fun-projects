@@ -5,7 +5,8 @@
 # --no-cache so no cached layers (npm install, mvn dependency resolution,
 # etc.) survive, then hands off to docker-run.sh to bring the stack back
 # up. Prompts for confirmation before the teardown; pass -y/--yes to skip
-# it. Every other argument is forwarded to docker-run.sh untouched, e.g.:
+# it. --force goes to docker-hard-clean.sh (see its wipe guard). Every
+# other argument is forwarded to docker-run.sh untouched, e.g.:
 #   ./scripts/docker-clean-rebuild.sh              # rebuild, foreground
 #   ./scripts/docker-clean-rebuild.sh -y -d        # skip prompt, rebuild detached
 #   ./scripts/docker-clean-rebuild.sh --all        # rebuild + seed both domains' mock data
@@ -39,11 +40,15 @@ ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 cd "$ROOT_DIR"
 
 SKIP_CONFIRM=false
+HARD_CLEAN_ARGS=(-y)
 FORWARD_ARGS=()
 for arg in "$@"; do
   case "$arg" in
     -y|--yes)
       SKIP_CONFIRM=true
+      ;;
+    --force)
+      HARD_CLEAN_ARGS+=(--force)
       ;;
     *)
       FORWARD_ARGS+=("$arg")
@@ -71,7 +76,7 @@ if [ "$SKIP_CONFIRM" = false ]; then
   fi
 fi
 
-if ! "$SCRIPT_DIR/docker-hard-clean.sh" -y; then
+if ! "$SCRIPT_DIR/docker-hard-clean.sh" "${HARD_CLEAN_ARGS[@]}"; then
   echo
   echo "Teardown failed — see the error above."
   exit 1

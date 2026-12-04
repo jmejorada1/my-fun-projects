@@ -37,9 +37,11 @@ not `docker-compose`).
 ```bash
 ./scripts/docker-run.sh [bigotry-data] [standard-data] [--all]  # precheck, build, up; seed flags imply detached
 ./scripts/docker-reload.sh [frontend|backend]   # rebuild + redeploy, no port precheck
-./scripts/docker-shutdown.sh [--all]            # down; --all also wipes the DB volume
-./scripts/docker-hard-clean.sh                  # down -v --rmi all --remove-orphans
+./scripts/docker-shutdown.sh [--all [--force]]  # down; --all also wipes the DB volume
+./scripts/docker-hard-clean.sh [--force]        # down -v --rmi all --remove-orphans
 ./scripts/docker-clean-rebuild.sh [run args]    # hard-clean, build --no-cache, docker-run
+./scripts/db-backup.sh                          # pg_dump into BACKUP_DIR, newest 10 kept
+./scripts/db-restore.sh <file> [-y]             # replace the whole DB with a dump
 docker compose run --rm imdb-loader --domain <imdb/bigotry|imdb/standard>
 docker compose run --rm bigotry-loader | standard-loader   # mock data ("tools" profile, not started by up)
 ```

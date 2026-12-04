@@ -12,6 +12,8 @@
       "Bash(scripts/docker-hard-clean.sh:*)",
       "Bash(./scripts/docker-clean-rebuild.sh:*)",
       "Bash(scripts/docker-clean-rebuild.sh:*)",
+      "Bash(./scripts/db-restore.sh:*)",
+      "Bash(scripts/db-restore.sh:*)",
       "Bash(docker compose down -v:*)",
       "Bash(docker compose down --volumes:*)",
       "Bash(docker volume rm:*)",

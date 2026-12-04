@@ -36,6 +36,7 @@ rules=(
   '^ find .* -delete '                                     'find -delete can delete uncommitted work'
   '^ (docker|k8s)-shutdown\.sh .*--all '                   '--all deletes the database'
   '^ docker-(hard-clean|clean-rebuild)\.sh '               'it deletes the database volume'
+  '^ db-restore\.sh '                                      'it replaces the whole database'
   '^ docker( [^ ]+)* (volume (rm|prune)|system prune) '    'it deletes Docker volumes, including the database'
   '^ docker( [^ ]+)* compose( [^ ]+)* down( [^ ]+)* (-v|--volumes) ' 'down -v deletes the database volume'
   '^ kubectl( [^ ]+)* delete '                             'kubectl delete can remove the imdb namespace and its data'
