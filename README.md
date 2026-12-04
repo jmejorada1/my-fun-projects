@@ -58,7 +58,7 @@ script from the repo root.
 | Command | What it does |
 |---|---|
 | `./scripts/docker-run.sh [args]` | Checks the Docker daemon, compose file and ports, then builds and starts the stack. Extra args go to `docker compose up` (e.g. `-d`, or service names). Add `bigotry-data`, `standard-data` or `--all` (both) to seed mock data; this also runs the stack detached. |
-| `./scripts/docker-reload.sh [frontend\|backend]` | Rebuilds and redeploys `frontend`, `posts` or both (the default) in a running stack. Skips the port check and leaves the database alone. |
+| `./scripts/docker-reload.sh [frontend\|diary-angular\|backend]` | Rebuilds and redeploys `frontend`, `diary-ui-angular`, `posts` or all three (the default) in a running stack. Skips the port check and leaves the database alone. |
 | `./scripts/docker-shutdown.sh [--all [--force]]` | Stops the stack. Keeps the database volume unless you pass `--all`. See [the wipe guard](#backups-and-the-wipe-guard) for `--force`. |
 | `./scripts/docker-hard-clean.sh [-y] [--force]` | Removes containers, networks, the database volume and every image this project built or pulled. Asks for confirmation unless `-y`. |
 | `./scripts/docker-clean-rebuild.sh [-y] [--force] [run args]` | Hard-clean, then `build --no-cache`, then `docker-run.sh` with the remaining args. Leaves Docker's global build cache alone (`docker builder prune -f` clears it). |

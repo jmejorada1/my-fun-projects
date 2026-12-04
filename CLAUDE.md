@@ -15,12 +15,20 @@ Users post about IMDB titles and reply in threaded comments, scoped by a
 - `imdb/standard`: a plain skip-it → loved-it rating, counted and not
   scored.
 
+A second, private app reuses the same API: the **CYA diary** (domain
+`diary/cya`), a personal record of incidents with people and how I
+responded. It's being built in phases from
+[its spec](docs/specs/diary-cya-ui-angular/spec.md) and
+[plan](docs/specs/diary-cya-ui-angular/implementation-plan.md), and will
+hold real data, so it runs on Docker Compose only, never on Kubernetes.
+
 ## Components
 
 | Component | Path | Stack |
 |---|---|---|
 | API | [`backend/posts`](backend/posts) | Spring Boot 4 / Java 25, fully implemented |
 | Frontend | [`frontend/imdb-ui-angular`](frontend/imdb-ui-angular) | Angular 22, standalone + Signals, Vitest |
+| Diary UI | [`frontend/diary-cya-ui-angular`](frontend/diary-cya-ui-angular) | Angular 22, same stack; non-root nginx image. In progress |
 | Data loaders | [`backend/imdb-data-python`](backend/imdb-data-python) | One-off Python scripts, run via Docker |
 
 `deploy/docker/` holds the Prometheus and Grafana config that both stacks
@@ -36,7 +44,7 @@ not `docker-compose`).
 
 ```bash
 ./scripts/docker-run.sh [bigotry-data] [standard-data] [--all]  # precheck, build, up; seed flags imply detached
-./scripts/docker-reload.sh [frontend|backend]   # rebuild + redeploy, no port precheck
+./scripts/docker-reload.sh [frontend|diary-angular|backend]  # rebuild + redeploy, no port precheck
 ./scripts/docker-shutdown.sh [--all [--force]]  # down; --all also wipes the DB volume
 ./scripts/docker-hard-clean.sh [--force]        # down -v --rmi all --remove-orphans
 ./scripts/docker-clean-rebuild.sh [run args]    # hard-clean, build --no-cache, docker-run

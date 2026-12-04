@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Rebuilds and redeploys frontend and/or posts in a stack that's already
+# Rebuilds and redeploys the UIs and/or posts in a stack that's already
 # running — the fast "I changed some code, get it live" loop. Unlike
 # ./scripts/docker-run.sh, this skips docker-precheck.sh's port-free checks
 # (which fail here since the running stack's own containers already hold
@@ -7,10 +7,11 @@
 # everything else (including postgres data) untouched.
 #
 # Usage:
-#   ./scripts/docker-reload.sh                    # rebuild + redeploy both (default)
-#   ./scripts/docker-reload.sh frontend           # frontend only
+#   ./scripts/docker-reload.sh                    # rebuild + redeploy all three (default)
+#   ./scripts/docker-reload.sh frontend           # the IMDB UI only
+#   ./scripts/docker-reload.sh diary-angular      # the CYA diary UI only
 #   ./scripts/docker-reload.sh backend            # posts only
-#   ./scripts/docker-reload.sh frontend backend   # same as default, explicit
+#   ./scripts/docker-reload.sh frontend backend   # any combination
 
 if [ -n "${ZSH_VERSION:-}" ] || { [ -n "${BASH_VERSION:-}" ] && [ "${BASH_SOURCE[0]}" != "${0}" ]; }; then
   echo "Run this directly — ./scripts/docker-reload.sh — don't source it with '.' or 'source'." >&2
@@ -33,6 +34,7 @@ cd "$ROOT_DIR"
 # ports the stack actually came up on.
 [ -f .env ] && set -o allexport && source .env && set +o allexport
 FRONTEND_PORT="${FRONTEND_PORT:-4200}"
+DIARY_ANGULAR_UI_PORT="${DIARY_ANGULAR_UI_PORT:-4301}"
 API_PORT="${API_PORT:-8080}"
 
 if ! command -v docker >/dev/null 2>&1; then
@@ -52,20 +54,23 @@ for arg in "$@"; do
     frontend)
       SERVICES+=("frontend")
       ;;
+    diary-angular)
+      SERVICES+=("diary-ui-angular")
+      ;;
     backend)
       SERVICES+=("posts")
       RELOAD_BACKEND=true
       ;;
     *)
       echo "Unknown argument: $arg" >&2
-      echo "Usage: $(basename "$0") [frontend] [backend]" >&2
+      echo "Usage: $(basename "$0") [frontend] [diary-angular] [backend]" >&2
       exit 1
       ;;
   esac
 done
 
 if [ "${#SERVICES[@]}" -eq 0 ]; then
-  SERVICES=(frontend posts)
+  SERVICES=(frontend diary-ui-angular posts)
   RELOAD_BACKEND=true
 fi
 
@@ -95,4 +100,5 @@ fi
 echo
 echo "Done. Updated: ${SERVICES[*]}"
 echo "  Frontend: http://localhost:${FRONTEND_PORT}"
+echo "  Diary:    http://localhost:${DIARY_ANGULAR_UI_PORT}"
 echo "  API:      http://localhost:${API_PORT}/swagger-ui.html"

@@ -1,0 +1,14 @@
+<header class="toolbar">
+  <span class="title">CYA Diary</span>
+  <span class="user">
+    @if (currentUser(); as user) {
+      <span>{{ user.username }}</span>
+    }
+    <button type="button" (click)="logout()">Log out</button>
+  </span>
+</header>
+
+<main class="timeline">
+  <h1>Timeline</h1>
+  <p class="empty">No entries yet.</p>
+</main>

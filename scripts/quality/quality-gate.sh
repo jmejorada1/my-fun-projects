@@ -9,6 +9,7 @@
 #   ./scripts/quality/quality-gate.sh --base origin/main --threshold 90
 #   ./scripts/quality/quality-gate.sh --unit-only              # skip Testcontainers-backed posts tests
 #   ./scripts/quality/quality-gate.sh posts frontend loaders   # force these components
+#     (components: posts, frontend, diary-ui-angular, loaders)
 #
 # Reports: .quality/diff-cover-<component>.md (gitignored).
 
@@ -34,7 +35,7 @@ while [ $# -gt 0 ]; do
     --base) BASE_REF="${2:?--base needs a ref}"; shift 2 ;;
     --threshold) THRESHOLD="${2:?--threshold needs a number}"; shift 2 ;;
     --unit-only) UNIT_ONLY=1; shift ;;
-    posts|frontend|loaders) COMPONENTS="$COMPONENTS $1"; shift ;;
+    posts|frontend|diary-ui-angular|loaders) COMPONENTS="$COMPONENTS $1"; shift ;;
     -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
     *) echo "Unknown argument: $1 (see --help)" >&2; exit 2 ;;
   esac
@@ -98,16 +99,21 @@ gate_posts() {
   diff_gate posts backend/posts/target/site/jacoco/jacoco.xml --src-roots backend/posts/src/main/java
 }
 
-gate_frontend() {
-  echo "── frontend: ng test --coverage"
-  if ! (cd frontend/imdb-ui-angular && npx ng test --no-watch --coverage \
+# Both Angular apps: component name, then app directory (also its project name).
+gate_angular() {
+  local comp="$1" dir="frontend/$2"
+  echo "── $comp: ng test --coverage"
+  if ! (cd "$dir" && npx ng test --no-watch --coverage \
         --coverage-reporters=cobertura --coverage-reporters=text-summary \
         --coverage-include='src/app/**/*.ts'); then
-    fail "frontend: tests failed"
+    fail "$comp: tests failed"
     return
   fi
-  diff_gate frontend frontend/imdb-ui-angular/coverage/imdb-ui-angular/cobertura-coverage.xml
+  diff_gate "$comp" "$dir/coverage/$2/cobertura-coverage.xml"
 }
+
+gate_frontend() { gate_angular frontend imdb-ui-angular; }
+gate_diary-ui-angular() { gate_angular diary-ui-angular diary-cya-ui-angular; }
 
 gate_loaders() {
   echo "── loaders: pytest --cov"
