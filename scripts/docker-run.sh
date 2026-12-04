@@ -46,6 +46,7 @@ cd "$ROOT_DIR"
 # ports the stack actually came up on.
 [ -f .env ] && set -o allexport && source .env && set +o allexport
 FRONTEND_PORT="${FRONTEND_PORT:-4200}"
+DIARY_ANGULAR_UI_PORT="${DIARY_ANGULAR_UI_PORT:-4301}"
 API_PORT="${API_PORT:-8080}"
 
 LOAD_BIGOTRY_DATA=false
@@ -127,6 +128,7 @@ fi
 echo
 echo "Stack is running (detached) with mock data loaded."
 echo "  Frontend: http://localhost:${FRONTEND_PORT}"
+echo "  Diary:    http://localhost:${DIARY_ANGULAR_UI_PORT}"
 echo "  API:      http://localhost:${API_PORT}/swagger-ui.html"
 echo "  Logs:     docker compose logs -f"
 echo "  Stop:     ./scripts/docker-shutdown.sh"

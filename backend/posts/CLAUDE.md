@@ -16,7 +16,8 @@ PostgreSQL schema `posts`. Fully implemented. Check the code and
   Override it for one command only: `JAVA_HOME=/path/to/jdk-25 ./mvnw test`
   (`/usr/libexec/java_home -V` lists installed JDKs).
 - **Testcontainers tests** (`PostsApplicationTests`,
-  `PostsFlowIntegrationTest`, `PostFlagRepositoryTest`) can fail with
+  `PostsFlowIntegrationTest`, `PostFlagRepositoryTest`,
+  `DiaryCyaDomainMigrationTest`) can fail with
   `Previous attempts to find a Docker environment failed` even when
   `docker info` works. Try `DOCKER_HOST=<socket from docker context ls>`.
   If that doesn't help, verify against the real stack instead:
@@ -66,3 +67,7 @@ Add one new migration, following `V14`/`V16`/`V17`. It inserts the
 `post_type` rows. Import resources with the generic
 `imdb-loader --domain <name>`. On the frontend, a domain is one config
 file ([architecture](../../frontend/imdb-ui-angular/docs/architecture.md#4-domain-configuration-system)).
+
+A domain that isn't about IMDB titles seeds its own categories instead,
+like `V19` for `diary/cya` (people's contexts: work, family, friends,
+other, and no `post_type` rows).

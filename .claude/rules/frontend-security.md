@@ -1,9 +1,13 @@
 ---
 paths:
   - "frontend/imdb-ui-angular/src/**"
+  - "frontend/diary-cya-ui-angular/src/**"
 ---
 
-# Angular UI: rendering user content
+# Angular UIs: rendering user content
+
+Applies to both Angular apps. The diary holds real, private data, so it
+matters most there.
 
 - **Never render user content as HTML.** Show it with interpolation
   (`{{ }}`) or property bindings to text. Don't bind it to `[innerHTML]`,

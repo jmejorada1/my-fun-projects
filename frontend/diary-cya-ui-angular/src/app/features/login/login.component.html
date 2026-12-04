@@ -1,0 +1,44 @@
+<main class="login">
+  <h1>CYA Diary</h1>
+  <p class="subtitle">A private record of what happened, and what I did about it.</p>
+
+  <form [formGroup]="form" (ngSubmit)="submit()">
+    <label for="username">Username</label>
+    <input
+      id="username"
+      type="text"
+      formControlName="username"
+      autocomplete="username"
+      [readOnly]="registering()"
+    />
+    @if (username.invalid && username.touched) {
+      <p class="field-error">Enter a username of up to 64 characters.</p>
+    }
+
+    @if (registering()) {
+      <p class="hint">No account is called “{{ username.value }}” yet. Add an email to create it.</p>
+      <label for="email">Email</label>
+      <input id="email" type="email" formControlName="email" autocomplete="email" />
+      @if (email.invalid && email.touched) {
+        <p class="field-error">Enter a valid email address.</p>
+      }
+    }
+
+    @if (errorMessage(); as message) {
+      <p class="field-error" role="alert">{{ message }}</p>
+    }
+
+    <button type="submit" [disabled]="submitting()">
+      @if (registering()) {
+        {{ submitting() ? 'Creating account…' : 'Create account' }}
+      } @else {
+        {{ submitting() ? 'Signing in…' : 'Sign in' }}
+      }
+    </button>
+    @if (registering()) {
+      <button type="button" class="link" (click)="useAnotherUsername()">
+        Use a different username
+      </button>
+    }
+  </form>
+</main>

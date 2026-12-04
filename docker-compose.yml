@@ -41,10 +41,10 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-P@55w0rd}
       # Same relaxed-binding trick as SPRING_DATASOURCE_URL above, this
       # time overriding application.yml's app.cors.allowed-origins — no
-      # code or config-file change needed there either. Must track
-      # FRONTEND_PORT below; both derive from the same .env value so they
-      # can't drift apart.
-      APP_CORS_ALLOWED_ORIGINS: http://localhost:${FRONTEND_PORT:-4200}
+      # code or config-file change needed there either. A comma-separated
+      # list of every UI origin, from the same .env ports as the UI
+      # services below, so they can't drift apart.
+      APP_CORS_ALLOWED_ORIGINS: http://localhost:${FRONTEND_PORT:-4200},http://localhost:${DIARY_ANGULAR_UI_PORT:-4301}
     ports:
       - "${BIND_ADDRESS:-127.0.0.1}:${API_PORT:-8080}:8080"
       # Actuator/Micrometer's management port (application.yml) is
@@ -73,6 +73,18 @@ services:
       # not here; the posts service's CORS origin (above) derives from the
       # same variable, so the two can't go out of sync.
       - "${BIND_ADDRESS:-127.0.0.1}:${FRONTEND_PORT:-4200}:80"
+    depends_on:
+      - posts
+
+  # The CYA diary (frontend/diary-cya-ui-angular): same runtime config as
+  # `frontend`, but its nginx runs as a non-root user on 8080.
+  diary-ui-angular:
+    build:
+      context: ./frontend/diary-cya-ui-angular
+    environment:
+      API_BASE_URL: http://localhost:${API_PORT:-8080}
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${DIARY_ANGULAR_UI_PORT:-4301}:8080"
     depends_on:
       - posts
 

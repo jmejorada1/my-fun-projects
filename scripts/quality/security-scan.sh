@@ -55,9 +55,10 @@ STAMP="$OUT_DIR/security-scan.stamp"
 rm -f "$STAMP"
 SCANNED_TREE="$(worktree_hash)"
 
-MANIFESTS="backend/posts/pom.xml frontend/imdb-ui-angular/package-lock.json backend/imdb-data-python/requirements.txt"
+ANGULAR_APPS="frontend/imdb-ui-angular frontend/diary-cya-ui-angular"
+MANIFESTS="backend/posts/pom.xml frontend/imdb-ui-angular/package-lock.json frontend/diary-cya-ui-angular/package-lock.json backend/imdb-data-python/requirements.txt"
 if [ "$SCAN_ALL" -eq 1 ]; then
-  SOURCES="backend/posts/src frontend/imdb-ui-angular/src backend/imdb-data-python"
+  SOURCES="backend/posts/src frontend/imdb-ui-angular/src frontend/diary-cya-ui-angular/src backend/imdb-data-python"
   SCAN_MANIFESTS="$MANIFESTS"
 else
   MERGE_BASE="$(resolve_base "$BASE_REF")" || exit 2
@@ -73,9 +74,11 @@ else
     echo "$CHANGED" | grep -qx "$m" && SCAN_MANIFESTS="$SCAN_MANIFESTS $m"
   done
   # A package.json change without a lockfile change still alters resolved deps.
-  echo "$CHANGED" | grep -qx 'frontend/imdb-ui-angular/package.json' \
-    && ! echo "$SCAN_MANIFESTS" | grep -q package-lock \
-    && SCAN_MANIFESTS="$SCAN_MANIFESTS frontend/imdb-ui-angular/package-lock.json"
+  for app in $ANGULAR_APPS; do
+    echo "$CHANGED" | grep -qx "$app/package.json" \
+      && ! echo "$SCAN_MANIFESTS" | grep -q "$app/package-lock.json" \
+      && SCAN_MANIFESTS="$SCAN_MANIFESTS $app/package-lock.json"
+  done
 fi
 
 FAILURES=""
