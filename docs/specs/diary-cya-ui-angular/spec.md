@@ -1,6 +1,6 @@
 # CYA Diary (Angular) — Spec
 
-**Source:** [`frontend/diary-cya-ui-angular/requirements.txt`](../../../frontend/diary-cya-ui-angular/requirements.txt)  ·  **Date:** 2026-12-02  ·  **Status:** Draft. Derived from the [React diary spec](../diary-cya-ui-react/spec.md); its answers to the product questions carry over. Open: [Q10](#q10) (stack), [Q21](#q21) (which diary UI first) and [Q22](#q22) (keeping the two in step). Phase 2 is design only.  ·  **Implementation plan:** [implementation-plan.md](implementation-plan.md)
+**Source:** [`frontend/diary-cya-ui-angular/requirements.txt`](../../../frontend/diary-cya-ui-angular/requirements.txt)  ·  **Date:** 2026-12-02  ·  **Status:** Draft. Derived from the [React diary spec](../diary-cya-ui-react/spec.md); its answers to the product questions carry over. The blocking questions are answered ([Q1](#q1), [Q21](#q21): Angular first), so Phase 1 can start. Phase 2 is design only.  ·  **Implementation plan:** [implementation-plan.md](implementation-plan.md)
 
 ## 1. Summary
 
@@ -35,8 +35,8 @@ resource.
 **Relation to the React diary.** This is the same product as
 [`diary-cya-ui-react`](../diary-cya-ui-react/spec.md), built in Angular
 instead ([D11](#decisions-already-made-by-the-user-2026-11-23)). Both
-specs are kept, and which one gets built is still open
-([Q21](#q21)). Everything except the frontend is the same in both: the
+specs are kept. The Angular one is built first, and the React one maybe
+later ([Q21](#q21)). Everything except the frontend is the same in both: the
 `diary/cya` domain, the entry and response schemas, the `posts` work
 ([T1–T9](#6-implementation-tasks)) and the Phase 2 design. If both UIs
 are built, the backend work is done once, by whichever comes first, and
@@ -56,7 +56,7 @@ both UIs read and write the same entries.
 | D8 | **Lessons from past incidents, in Phase 1** (2026-11-24) | The entry form and each person's page show earlier outcomes and "next time" notes for that person ([§4.7](#47-frontend)). Computed in the browser |
 | D9 | **Visualizing incidents and responses: design now, build later** (2026-11-24) | [§4.11](#411-future-visualizing-incidents-and-responses) lists the views and the data each needs. Phase 1 stores that data but draws no charts |
 | D10 | **Reflections in LLM summaries: decided per summary** (2026-11-24) | `outcome` and `nextTime` are sent only when ticked on the consent screen, unticked by default, like tags ([Q17](#q17), [§4.9](#49-phase-2-llm-summary-design-only)) |
-| D11 | **An Angular version, kept alongside the React spec** (2026-12-02). Which to build is undecided | Own directory, compose service, port and quality-gate component, so both can run at once. Shared backend ([Q21](#q21)) |
+| D11 | **An Angular version, kept alongside the React spec** (2026-12-02). Angular is built first, React maybe later (2026-12-03) | Own directory, compose service, port and quality-gate component, so both can run at once. This app does the shared backend work ([Q21](#q21)) |
 
 D1–D10 and the answers in [§9](#9-open-questions) were made for the
 React spec and carry over unchanged, apart from D3. The questions about
@@ -879,7 +879,8 @@ cheap, so they're already in Phase 1. Strike any you don't want.
   ([OVERALL-ARCHITECTURE: planned extensions](../../../OVERALL-ARCHITECTURE.md#6-planned-extensions)).
   Recommend only if real login stalls and stronger privacy is needed
   sooner.
-- **Building only one diary UI** (open, [Q21](#q21)): one diary is
+- **Building only one diary UI** (Angular first, React maybe later,
+  [Q21](#q21)): one diary is
   half the frontend work, and only one schema module to keep in step.
   Building both is mainly a way to compare the two frameworks on the
   same product, at the cost of two apps editing the same real entries.
@@ -971,7 +972,7 @@ and [Q21](#q21) and [Q22](#q22) are new.
   and its CORS origin. Default: none. This one decides which plan
   starts.
 
-  > **Answer:**
+  > **Answer:** Angular first, including the backend work. React maybe later (2026-12-03)
 
 - <a id="q22"></a>**Q22. Keeping the two in step.** If both UIs are
   built, they read and write the same entries, so their
@@ -982,7 +983,7 @@ and [Q21](#q21) and [Q22](#q22) are new.
   bump `schemaVersion` in both in the same PR, and pick one UI for real
   entries.
 
-  > **Answer:**
+  > **Answer:** deferred until the React diary starts. Until then the Angular app is the only UI and holds real entries (2026-12-03)
 
 **Running it**
 
@@ -1016,7 +1017,7 @@ and [Q21](#q21) and [Q22](#q22) are new.
   diary's 4300, so both can run at once? quit-habit will need one too.
   Default: 4301.
 
-  > **Answer:**
+  > **Answer:** keep default (2026-12-03)
 
 - <a id="q10"></a>**Q10. Stack.** Angular and TypeScript are decided
   ([D3](#decisions-already-made-by-the-user-2026-11-23)). Is the
@@ -1028,7 +1029,7 @@ and [Q21](#q21) and [Q22](#q22) are new.
   forms if they're stable in 22 (check before choosing)? Default: the
   IMDB app's stack, no component library.
 
-  > **Answer:**
+  > **Answer:** keep default (2026-12-03)
 
 - <a id="q11"></a>**Q11. Order with quit-habit.** This app and
   [quit-habit](../quit-habit-ui-react/spec.md) both add a UI, a compose
@@ -1038,7 +1039,7 @@ and [Q21](#q21) and [Q22](#q22) are new.
   React spec you said the diary goes first. Default: the diary first,
   as there.
 
-  > **Answer:**
+  > **Answer:** the diary first. quit-habit isn't planned anytime soon (2026-12-03)
 
 - <a id="q12"></a>**Q12. `bodyText` limit.** Cap `bodyText` for every domain (say
   20,000 characters) as part of this work, or leave it on the
