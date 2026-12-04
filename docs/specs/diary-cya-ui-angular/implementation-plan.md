@@ -1,6 +1,6 @@
 # CYA Diary (Angular) — Implementation Plan
 
-**Spec:** [spec.md](spec.md)  ·  **Date:** 2026-12-02  ·  **Status:** Draft, for Phase 1 of the spec only. Derived from the [React diary plan](../diary-cya-ui-react/implementation-plan.md). Waiting on [Q21](spec.md#q21) (which diary UI first)
+**Spec:** [spec.md](spec.md)  ·  **Date:** 2026-12-02  ·  **Status:** Draft, for Phase 1 of the spec only. Derived from the [React diary plan](../diary-cya-ui-react/implementation-plan.md). Angular goes first ([Q21](spec.md#q21)), so this plan does the backend work
 
 This plan splits the spec's Phase 1 tasks
 ([T1–T17](spec.md#6-implementation-tasks)) into eight phases. Each phase

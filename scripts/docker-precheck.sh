@@ -84,7 +84,20 @@ else
     "This script must live at <repo root>/scripts/, next to a repo-root docker-compose.yml."
 fi
 
-# 5. Host ports docker-compose.yml needs to publish must be free.
+# 5. Every published port binds to loopback, unless BIND_ADDRESS says
+# otherwise. A warning, not a failure: 0.0.0.0 is allowed on purpose.
+if command -v docker >/dev/null 2>&1 && config="$(docker compose config 2>/dev/null)"; then
+  published="$(grep -cE '^ +published:' <<<"$config")"
+  loopback="$(grep -cE '^ +host_ip: 127\.0\.0\.1$' <<<"$config")"
+  if [ "$published" -eq "$loopback" ]; then
+    pass "all $published published ports bind to 127.0.0.1"
+  else
+    warn "$((published - loopback)) of $published published ports are reachable beyond this machine" \
+      "BIND_ADDRESS in .env is '${BIND_ADDRESS:-}'. Set it to 127.0.0.1 unless you need LAN access."
+  fi
+fi
+
+# 6. Host ports docker-compose.yml needs to publish must be free.
 port_in_use() {
   local port="$1"
   if command -v lsof >/dev/null 2>&1; then

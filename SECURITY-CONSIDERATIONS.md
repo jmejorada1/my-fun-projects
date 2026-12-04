@@ -70,6 +70,15 @@ Roughly in priority order:
 10. ~~**No dependency vulnerability scanning.**~~ Done since this review:
     CI (`.github/workflows/quality.yml`) runs `scripts/security-scan.sh`
     (Semgrep + osv-scanner) on every PR.
+11. ~~**Every compose port published on the LAN.**~~ Done since this
+    review: `docker-compose.yml` published Postgres (with the committed
+    password from item 3), the API, Grafana and Prometheus on every
+    interface, so any device on the same network could reach them. Each
+    port now binds to `BIND_ADDRESS`, default `127.0.0.1`
+    ([diary spec §4.8](docs/specs/diary-cya-ui-angular/spec.md#48-running-it-safely-with-real-data)).
+    `BIND_ADDRESS=0.0.0.0` in `.env` restores LAN access, and brings
+    this exposure back. `scripts/docker-precheck.sh` warns when any port
+    isn't on loopback.
 
 ## 4. Related Docs
 
