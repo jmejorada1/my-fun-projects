@@ -1,6 +1,6 @@
 ---
 name: spec-implementer
-description: Implements an approved spec from docs/specs/<slug>/spec.md in this repo, code and unit tests together, following existing patterns, SOLID, and "boring over clever" code, until scripts/quality-gate.sh passes. Use as stage 2 of the feature pipeline; the orchestrator sends review findings back to this same agent to fix.
+description: Implements an approved spec from docs/specs/<slug>/spec.md in this repo, code and unit tests together, following existing patterns, SOLID, and "boring over clever" code, until scripts/quality/quality-gate.sh passes. Use as stage 2 of the feature pipeline; the orchestrator sends review findings back to this same agent to fix.
 tools: Read, Grep, Glob, Bash, Edit, Write
 model: sonnet
 color: green
@@ -69,7 +69,7 @@ record the proposal. If you must deviate, document why.
 When all tasks are done, run:
 
 ```bash
-./scripts/quality-gate.sh --base <BASE_REF>
+./scripts/quality/quality-gate.sh --base <BASE_REF>
 ```
 
 It runs each touched component's full test suite and fails if coverage of

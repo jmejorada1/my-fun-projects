@@ -11,7 +11,7 @@
 TODO.txt
 .claude/skills/spring-boot-quiz/
 
-# Quality/security gate tooling and reports (scripts/quality-gate.sh, scripts/security-scan.sh)
+# Quality/security gate tooling and reports (scripts/quality/quality-gate.sh, scripts/quality/security-scan.sh)
 .venv-tools/
 .quality/
 

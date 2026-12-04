@@ -339,7 +339,7 @@ pull. `k8s-reload.sh` relies on `rollout restart` picking up the rebuilt
   hint line pointing to `./scripts/k8s-shutdown.sh`.
 - The data is separate. k8s Postgres lives in a PVC, compose's in the
   `postgres-data` volume. Each stack must be seeded on its own.
-- CI: `scripts/quality-gate.sh` maps changes to components by path
+- CI: `scripts/quality/quality-gate.sh` maps changes to components by path
   (`lib-tools.sh: touched_components`), and `deploy/`, `scripts/` and `docs/`
   aren't components, so the coverage gate is a no-op for this change.
   `security-scan.sh` still runs. Whether to add manifest validation is
@@ -456,7 +456,7 @@ running with Kubernetes enabled, except V1 and V2.
 |---|---|
 | G1 | `git diff main -- docker-compose.yml backend/ frontend/` is empty. `docker compose config` output is identical before and after |
 | G2 | After `k8s-shutdown.sh`, `./scripts/docker-run.sh --all` works and the compose app behaves as before (S1-equivalent checks against compose's URLs) |
-| G3 | `./scripts/quality-gate.sh` and `./scripts/security-scan.sh` pass on the branch |
+| G3 | `./scripts/quality/quality-gate.sh` and `./scripts/quality/security-scan.sh` pass on the branch |
 
 ## 8. Alternatives & Recommendations
 

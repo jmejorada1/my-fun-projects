@@ -3,7 +3,7 @@
 # PreToolUse JSON into the hook and checks allow (0) / block (2).
 # Run: bash .claude/hooks/test-require-fresh-security-scan.sh
 hook="$(cd "$(dirname "$0")" && pwd)/require-fresh-security-scan.sh"
-lib="$(cd "$(dirname "$0")/../../scripts" && pwd)/lib-tools.sh"
+lib="$(cd "$(dirname "$0")/../../scripts/quality" && pwd)/lib-tools.sh"
 pass=0 fail=0
 
 repo=$(mktemp -d)
@@ -12,7 +12,7 @@ nojq=$(mktemp -d)
 trap 'rm -rf "$repo" "$transcript" "$nojq"' EXIT
 
 cd "$repo" || exit 1
-mkdir scripts && cp "$lib" scripts/
+mkdir -p scripts/quality && cp "$lib" scripts/quality/
 printf '.quality/\n' >.gitignore
 echo a >a.txt
 git init -q && git add -A && git -c user.name=t -c user.email=t@t commit -qm init
@@ -22,7 +22,7 @@ printf '%s\n' \
 
 stamp() {
   mkdir -p .quality
-  (ROOT_DIR=$repo; source scripts/lib-tools.sh; printf 'tree=%s\nbase=main\n' "$(worktree_hash)" >.quality/security-scan.stamp)
+  (ROOT_DIR=$repo; source scripts/quality/lib-tools.sh; printf 'tree=%s\nbase=main\n' "$(worktree_hash)" >.quality/security-scan.stamp)
 }
 
 t() {

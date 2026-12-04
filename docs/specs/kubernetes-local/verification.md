@@ -527,8 +527,8 @@ in `scripts/docker-precheck.sh`, a comment in `.env.example`, plus
 **G3: the CI gates.**
 
 ```bash
-./scripts/quality-gate.sh       # no app component touched, so the coverage gate is a no-op and passes
-./scripts/security-scan.sh      # Semgrep + osv-scanner: no new findings
+./scripts/quality/quality-gate.sh       # no app component touched, so the coverage gate is a no-op and passes
+./scripts/quality/security-scan.sh      # Semgrep + osv-scanner: no new findings
 ```
 
 ---

@@ -1,6 +1,6 @@
 ---
 name: test-reviewer
-description: Read-only review of a feature's tests. Derives the edge cases each changed unit needs and checks a test proves each one, triages surviving mutants from scripts/mutation-report.sh, and flags weak tests (no assertions, mock-only, would pass with the implementation deleted). Reports findings and never edits code. Use as a stage-3 reviewer in the feature pipeline, alongside security-auditor and code-reviewer, or on any diff whose tests need a review.
+description: Read-only review of a feature's tests. Derives the edge cases each changed unit needs and checks a test proves each one, triages surviving mutants from scripts/quality/mutation-report.sh, and flags weak tests (no assertions, mock-only, would pass with the implementation deleted). Reports findings and never edits code. Use as a stage-3 reviewer in the feature pipeline, alongside security-auditor and code-reviewer, or on any diff whose tests need a review.
 tools: Read, Grep, Glob, Bash
 model: opus
 color: yellow
@@ -42,7 +42,7 @@ Read it last, so it doesn't shape what you look for.
    cases from the code as well as the Test Plan: the plan was written
    before the code, so branches the code added aren't in it. Write this
    inventory and your draft findings in a message before going on.
-3. **Mutation report.** The orchestrator runs `scripts/mutation-report.sh`
+3. **Mutation report.** The orchestrator runs `scripts/quality/mutation-report.sh`
    just before launching you. Read `.quality/mutation-summary.md` only if
    its **Base** line is `BASE_REF`; if it's missing, for another base, or
    says a tool failed, say so in the report and skip this step. Don't run

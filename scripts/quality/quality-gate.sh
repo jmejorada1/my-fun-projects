@@ -5,22 +5,22 @@
 # pipeline, and in CI.
 #
 # Usage:
-#   ./scripts/quality-gate.sh                          # vs. main, 85%, touched components only
-#   ./scripts/quality-gate.sh --base origin/main --threshold 90
-#   ./scripts/quality-gate.sh --unit-only              # skip Testcontainers-backed posts tests
-#   ./scripts/quality-gate.sh posts frontend loaders   # force these components
+#   ./scripts/quality/quality-gate.sh                          # vs. main, 85%, touched components only
+#   ./scripts/quality/quality-gate.sh --base origin/main --threshold 90
+#   ./scripts/quality/quality-gate.sh --unit-only              # skip Testcontainers-backed posts tests
+#   ./scripts/quality/quality-gate.sh posts frontend loaders   # force these components
 #
 # Reports: .quality/diff-cover-<component>.md (gitignored).
 
 if [ -n "${ZSH_VERSION:-}" ] || { [ -n "${BASH_VERSION:-}" ] && [ "${BASH_SOURCE[0]}" != "${0}" ]; }; then
-  echo "Run this directly — ./scripts/quality-gate.sh — don't source it." >&2
+  echo "Run this directly — ./scripts/quality/quality-gate.sh — don't source it." >&2
   return 1 2>/dev/null || exit 1
 fi
 
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+ROOT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 cd "$ROOT_DIR"
 source "$SCRIPT_DIR/lib-tools.sh"
 

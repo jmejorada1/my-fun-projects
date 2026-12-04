@@ -68,7 +68,7 @@ Roughly in priority order:
 9. **Unbounded post/reply bodies.** `bodyText` is `@NotBlank` with no
    `@Size` cap, on a bare `TEXT` column: a minor storage/DoS concern.
 10. ~~**No dependency vulnerability scanning.**~~ Done since this review:
-    CI (`.github/workflows/quality.yml`) runs `scripts/security-scan.sh`
+    CI (`.github/workflows/quality.yml`) runs `scripts/quality/security-scan.sh`
     (Semgrep + osv-scanner) on every PR.
 11. ~~**Every compose port published on the LAN.**~~ Done since this
     review: `docker-compose.yml` published Postgres (with the committed

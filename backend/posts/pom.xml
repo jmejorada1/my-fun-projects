@@ -167,7 +167,7 @@
 					</annotationProcessorPaths>
 				</configuration>
 			</plugin>
-			<!-- jacoco.xml feeds scripts/quality-gate.sh's changed-line check. -->
+			<!-- jacoco.xml feeds scripts/quality/quality-gate.sh's changed-line check. -->
 			<plugin>
 				<groupId>org.jacoco</groupId>
 				<artifactId>jacoco-maven-plugin</artifactId>
@@ -193,7 +193,7 @@
 					</execution>
 				</executions>
 			</plugin>
-			<!-- Not bound to a phase: scripts/mutation-report.sh runs it on demand. -->
+			<!-- Not bound to a phase: scripts/quality/mutation-report.sh runs it on demand. -->
 			<plugin>
 				<groupId>org.pitest</groupId>
 				<artifactId>pitest-maven</artifactId>

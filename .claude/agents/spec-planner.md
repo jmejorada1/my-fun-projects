@@ -83,7 +83,7 @@ at 100`, `post from the other domain → 404`, `non-owner delete → 403`.
 For every new input, cover each boundary and one value past it,
 empty/blank/null, maximum length, and both domains plus a cross-domain
 request. Say which need Docker (Testcontainers) and which are pure unit
-tests. `scripts/quality-gate.sh` enforces ≥85% coverage of changed
+tests. `scripts/quality/quality-gate.sh` enforces ≥85% coverage of changed
 lines, so plan tests for behavior, not for the number.
 ## 8. Alternatives & Recommendations
 Better options you considered, with a recommendation for each.

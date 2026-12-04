@@ -1,4 +1,4 @@
-// Used by scripts/mutation-report.sh, which passes the files to mutate in
+// Used by scripts/quality/mutation-report.sh, which passes the files to mutate in
 // STRYKER_FILES (space-separated, relative to this directory).
 const files = (process.env.STRYKER_FILES ?? '').split(' ').filter(Boolean);
 const includes = files.map((file) => `--include ${file}`).join(' ');

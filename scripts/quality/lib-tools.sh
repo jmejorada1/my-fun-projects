@@ -3,7 +3,7 @@
 # ROOT_DIR to be set and the caller to have cd'd there.
 
 VENV_DIR="$ROOT_DIR/.venv-tools"
-TOOLS_REQUIREMENTS="$ROOT_DIR/scripts/requirements-tools.txt"
+TOOLS_REQUIREMENTS="$ROOT_DIR/scripts/quality/requirements-tools.txt"
 OUT_DIR="$ROOT_DIR/.quality"
 
 # Creates/refreshes .venv-tools/ when it's missing or requirements changed.

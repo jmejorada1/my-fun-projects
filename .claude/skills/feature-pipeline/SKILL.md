@@ -65,7 +65,7 @@ When it reports done, **run the gates yourself** instead of trusting the
 report:
 
 ```bash
-./scripts/quality-gate.sh --base <BASE_REF> --threshold <n>
+./scripts/quality/quality-gate.sh --base <BASE_REF> --threshold <n>
 ```
 
 If the Testcontainers tests fail only for environmental reasons (see
@@ -77,10 +77,10 @@ and escalate to the user.
 
 ## 3. Review
 
-**Full mode:** first run `./scripts/mutation-report.sh --base <BASE_REF>`
+**Full mode:** first run `./scripts/quality/mutation-report.sh --base <BASE_REF>`
 yourself. It's report-only and takes a few minutes (longer for frontend
 changes); `test-reviewer` reads its summary. Then run
-`./scripts/security-scan.sh --base <BASE_REF>` and record its result line
+`./scripts/quality/security-scan.sh --base <BASE_REF>` and record its result line
 for the summary. `security-auditor` triages its output, and the
 `require-fresh-security-scan.sh` hook blocks launching or messaging the
 auditor until the scan has run on the current code. Then, in one message,
@@ -90,7 +90,7 @@ Record all three agent IDs. Save each final reply verbatim to
 `SPEC_DIR/security-report.md`, `SPEC_DIR/code-review.md` and
 `SPEC_DIR/test-review.md`.
 
-**Lite mode:** run `./scripts/security-scan.sh --base <BASE_REF>`
+**Lite mode:** run `./scripts/quality/security-scan.sh --base <BASE_REF>`
 yourself. Treat any failing result that was introduced by this change as
 a finding. Dependency CVEs that existed before `BASE_REF` are
 pre-existing and don't block.
