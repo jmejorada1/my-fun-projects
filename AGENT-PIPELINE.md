@@ -178,16 +178,17 @@ blocks specific commands instead:
 - every `git` subcommand except the read ones and `git mv`, so no
   commit, add, push, reset, checkout, switch, restore, clean or stash
 - recursive `rm` and `find -delete`
-- the commands that delete the database: `docker-shutdown.sh --all`,
-  `k8s-shutdown.sh --all`, `docker-hard-clean.sh`,
-  `docker-clean-rebuild.sh`, `docker compose down -v`,
+- the commands that delete or replace the database:
+  `docker-shutdown.sh --all`, `k8s-shutdown.sh --all`,
+  `docker-hard-clean.sh`, `docker-clean-rebuild.sh`, `db-restore.sh`,
+  `docker compose down -v`,
   `docker volume rm` or `prune`, and `kubectl delete`
 
 It drops quotes and backslashes and checks each command in a line,
 including commands run through `bash -c`, `xargs`, `sudo` or `$( )`.
 Every session, including yours, also has `ask` rules in
-[`settings.json`](.claude/settings.json) for the commands that delete the
-database, so Claude asks before running them.
+[`settings.json`](.claude/settings.json) for the commands that delete or
+replace the database, so Claude asks before running them.
 
 Each `security-scan.sh` run writes `.quality/security-scan.stamp`: a hash
 of the working tree it scanned (HEAD, tracked changes and untracked

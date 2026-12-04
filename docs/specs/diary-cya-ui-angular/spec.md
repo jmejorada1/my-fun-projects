@@ -772,8 +772,8 @@ CORS origin, precheck) ([Q21](#q21)).
 **Running it**
 
 - [ ] T7 — `docker-compose.yml` bind address on every published port; `.env.example` (`BIND_ADDRESS`, `DIARY_ANGULAR_UI_PORT`, `BACKUP_DIR`); CORS origin list; `docker-precheck.sh` port list — [N1, N4](#2-requirements-traceability) — tests: `docker compose config` renders; precheck checks the new port; manual: the API and Postgres aren't reachable from another device
-- [ ] T8 — `scripts/db-backup.sh`, `scripts/db-restore.sh` — [N2](#2-requirements-traceability) — tests: `bash -n`; manual round trip: back up, wipe, restore, then compare entry `createdAt`, revisions and attachment hashes
-- [ ] T9 — `scripts/lib-db.sh` guard, called from `docker-shutdown.sh --all` and `docker-hard-clean.sh` — [N2](#2-requirements-traceability) — tests: `bash -n`; manual: with diary posts, a wipe backs up first; with Postgres down, it refuses without `--force`; with no diary posts, it behaves as today
+- [x] T8 — `scripts/db-backup.sh`, `scripts/db-restore.sh` — [N2](#2-requirements-traceability) — tests: `bash -n`; manual round trip: back up, wipe, restore, then compare entry `createdAt`, revisions and attachment hashes
+- [x] T9 — `scripts/lib-db.sh` guard, called from `docker-shutdown.sh --all` and `docker-hard-clean.sh` — [N2](#2-requirements-traceability) — tests: `bash -n`; manual: with diary posts, a wipe backs up first; with Postgres down, it refuses without `--force`; with no diary posts, it behaves as today
 
 **diary UI**
 

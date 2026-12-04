@@ -59,9 +59,11 @@ script from the repo root.
 |---|---|
 | `./scripts/docker-run.sh [args]` | Checks the Docker daemon, compose file and ports, then builds and starts the stack. Extra args go to `docker compose up` (e.g. `-d`, or service names). Add `bigotry-data`, `standard-data` or `--all` (both) to seed mock data; this also runs the stack detached. |
 | `./scripts/docker-reload.sh [frontend\|backend]` | Rebuilds and redeploys `frontend`, `posts` or both (the default) in a running stack. Skips the port check and leaves the database alone. |
-| `./scripts/docker-shutdown.sh [--all]` | Stops the stack. Keeps the database volume unless you pass `--all`. |
-| `./scripts/docker-hard-clean.sh [-y]` | Removes containers, networks, the database volume and every image this project built or pulled. Asks for confirmation unless `-y`. |
-| `./scripts/docker-clean-rebuild.sh [-y] [run args]` | Hard-clean, then `build --no-cache`, then `docker-run.sh` with the remaining args. Leaves Docker's global build cache alone (`docker builder prune -f` clears it). |
+| `./scripts/docker-shutdown.sh [--all [--force]]` | Stops the stack. Keeps the database volume unless you pass `--all`. See [the wipe guard](#backups-and-the-wipe-guard) for `--force`. |
+| `./scripts/docker-hard-clean.sh [-y] [--force]` | Removes containers, networks, the database volume and every image this project built or pulled. Asks for confirmation unless `-y`. |
+| `./scripts/docker-clean-rebuild.sh [-y] [--force] [run args]` | Hard-clean, then `build --no-cache`, then `docker-run.sh` with the remaining args. Leaves Docker's global build cache alone (`docker builder prune -f` clears it). |
+| `./scripts/db-backup.sh` | Dumps the whole database into `BACKUP_DIR` and keeps the newest 10. |
+| `./scripts/db-restore.sh <file> [-y]` | Replaces the whole database with a dump from `db-backup.sh`. Asks for confirmation unless `-y`. |
 | `./scripts/docker-load-bigotry-data.sh`, `docker-load-standard-data.sh` | Seed one domain without starting the frontend. See the [data loader docs](backend/imdb-data-python/README.md#running-with-docker). |
 
 Default URLs:
@@ -88,6 +90,22 @@ network can't reach the UI, API, Postgres or Grafana. Set
 `BIND_ADDRESS=0.0.0.0` in `.env` to open them to the LAN again; see
 [`SECURITY-CONSIDERATIONS.md`](SECURITY-CONSIDERATIONS.md#3-hardening-todo)
 before you do.
+
+### Backups and the wipe guard
+
+`./scripts/db-backup.sh` writes `posts-db-<timestamp>.dump` (`pg_dump -Fc`,
+mode `600`) to `BACKUP_DIR`, which defaults to `~/my-fun-projects-backups`
+and must be outside the repo. It keeps the newest 10. Postgres must be
+running. `./scripts/db-restore.sh <file>` puts one back: it restores into
+a scratch database first and swaps it in only if that works, stopping
+`posts` for the swap.
+
+`docker-shutdown.sh --all`, `docker-hard-clean.sh` and so
+`docker-clean-rebuild.sh` check before deleting the database volume. If
+the `diary/cya` domain has posts, they back up first and cancel the wipe
+if the backup fails. If Postgres isn't running they can't check, so they
+refuse unless you pass `--force`. The design is in the
+[diary spec](docs/specs/diary-cya-ui-angular/spec.md#48-running-it-safely-with-real-data).
 
 ## Running on Kubernetes (local)
 
