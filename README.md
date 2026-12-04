@@ -83,6 +83,12 @@ starts, not at build time, so changing `API_PORT` needs a restart rather
 than a rebuild
 ([runtime config](OVERALL-ARCHITECTURE.md#2-container-topology)).
 
+Every port is published on `127.0.0.1` only, so other devices on your
+network can't reach the UI, API, Postgres or Grafana. Set
+`BIND_ADDRESS=0.0.0.0` in `.env` to open them to the LAN again; see
+[`SECURITY-CONSIDERATIONS.md`](SECURITY-CONSIDERATIONS.md#3-hardening-todo)
+before you do.
+
 ## Running on Kubernetes (local)
 
 The same stack also runs on Docker Desktop's built-in Kubernetes, served
