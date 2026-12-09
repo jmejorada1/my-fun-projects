@@ -1,6 +1,6 @@
 # CYA Diary (Angular) — Implementation Plan
 
-**Spec:** [spec.md](spec.md)  ·  **Date:** 2026-12-02  ·  **Status:** Draft, for Phase 1 of the spec only. Derived from the [React diary plan](../diary-cya-ui-react/implementation-plan.md). Angular goes first ([Q21](spec.md#q21)), so this plan does the backend work
+**Spec:** [spec.md](spec.md)  ·  **Date:** 2026-12-02  ·  **Status:** Draft, for Phase 1 of the spec only. Phases 1–3 are merged; [Phase 4](#phase-4-log-entries-and-the-timeline) is implemented but not yet verified. Derived from the [React diary plan](../diary-cya-ui-react/implementation-plan.md). Angular goes first ([Q21](spec.md#q21)), so this plan does the backend work
 
 This plan splits the spec's Phase 1 tasks
 ([T1–T17](spec.md#6-implementation-tasks)) into eight phases. Each phase
@@ -35,16 +35,16 @@ script work is done and stays done:
 
 ## Phase overview
 
-| Phase | Adds | Spec tasks | posts | Migration | Real use |
-|---|---|---|---|---|---|
-| [1. Localhost-only stack](#phase-1-localhost-only-stack) | Every published port bound to `127.0.0.1` | [T7](spec.md#6-implementation-tasks) (part), [T6](spec.md#6-implementation-tasks) (part) | No | — | — |
-| [2. Backups and wipe guard](#phase-2-backups-and-wipe-guard) | `db-backup.sh`, `db-restore.sh`, the wipe guard | [T8, T9](spec.md#6-implementation-tasks) | No | — | — |
-| [3. Domain, scaffold and login](#phase-3-domain-scaffold-and-login) | `diary/cya` domain, the Angular app, login | [T1, T10, T16](spec.md#6-implementation-tasks), parts of [T7, T11, T17](spec.md#6-implementation-tasks) | Seed only | `V19` | — |
-| [4. Log entries and the timeline](#phase-4-log-entries-and-the-timeline) | Log, list, filter and delete entries | Parts of [T11–T14, T17](spec.md#6-implementation-tasks) | No | — | **Starts** (append-only) |
-| [5. Editing and history](#phase-5-editing-and-history) | Editable `data`, revisions, entry detail | [T3](spec.md#6-implementation-tasks), parts of [T6, T11, T14, T15](spec.md#6-implementation-tasks) | Yes | `V20` | Edits leave history |
-| [6. Responses and tags](#phase-6-responses-and-tags) | Responses, tag groups, status, outcomes, lessons | Parts of [T11–T15](spec.md#6-implementation-tasks) | No | — | Full entry model, responses tracked |
-| [7. Screenshots](#phase-7-screenshots) | Attachments in the API and the UI | [T4, T5](spec.md#6-implementation-tasks), parts of [T6, T11, T13–T15](spec.md#6-implementation-tasks) | Yes | `V21` | Evidence |
-| [8. People and rename](#phase-8-people-and-rename) | People pages with counts and lessons, renaming a person | [T2](spec.md#6-implementation-tasks), parts of [T11, T15, T17](spec.md#6-implementation-tasks) | Yes | — | Phase 1 complete |
+| Phase | Adds | Spec tasks | posts | Migration | Real use | Status |
+|---|---|---|---|---|---|---|
+| [1. Localhost-only stack](#phase-1-localhost-only-stack) | Every published port bound to `127.0.0.1` | [T7](spec.md#6-implementation-tasks) (part), [T6](spec.md#6-implementation-tasks) (part) | No | — | — | Merged |
+| [2. Backups and wipe guard](#phase-2-backups-and-wipe-guard) | `db-backup.sh`, `db-restore.sh`, the wipe guard | [T8, T9](spec.md#6-implementation-tasks) | No | — | — | Merged (PR #25) |
+| [3. Domain, scaffold and login](#phase-3-domain-scaffold-and-login) | `diary/cya` domain, the Angular app, login | [T1, T10, T16](spec.md#6-implementation-tasks), parts of [T7, T11, T17](spec.md#6-implementation-tasks) | Seed only | `V19` | — | Merged (PR #26) |
+| [4. Log entries and the timeline](#phase-4-log-entries-and-the-timeline) | Log, list, filter and delete entries | Parts of [T11–T14, T17](spec.md#6-implementation-tasks) | No | — | **Starts** (append-only) | **Implemented, not verified** |
+| [5. Editing and history](#phase-5-editing-and-history) | Editable `data`, revisions, entry detail | [T3](spec.md#6-implementation-tasks), parts of [T6, T11, T14, T15](spec.md#6-implementation-tasks) | Yes | `V20` | Edits leave history | Not started |
+| [6. Responses and tags](#phase-6-responses-and-tags) | Responses, tag groups, status, outcomes, lessons | Parts of [T11–T15](spec.md#6-implementation-tasks) | No | — | Full entry model, responses tracked | Not started |
+| [7. Screenshots](#phase-7-screenshots) | Attachments in the API and the UI | [T4, T5](spec.md#6-implementation-tasks), parts of [T6, T11, T13–T15](spec.md#6-implementation-tasks) | Yes | `V21` | Evidence | Not started |
+| [8. People and rename](#phase-8-people-and-rename) | People pages with counts and lessons, renaming a person | [T2](spec.md#6-implementation-tasks), parts of [T11, T15, T17](spec.md#6-implementation-tasks) | Yes | — | Phase 1 complete | Not started |
 
 [Task coverage](#task-coverage) shows where each part of every spec task
 lands, so nothing falls between phases.
@@ -255,6 +255,16 @@ app.
 ---
 
 ### Phase 4: Log entries and the timeline
+
+**Status (2026-12-08): implemented, not yet verified** (branch
+`diary-phase4-entries`, not yet merged). The changes below are in the
+code, with unit specs. Still to do: confirm the specs cover every case
+under "Automated tests", run
+`quality-gate.sh` and `security-scan.sh` locally and in CI, the manual
+checks, the IMDB-app and `k8s-verify-static.sh` regression from
+[Rules for every phase](#rules-for-every-phase), and the
+[real-use checkpoint](#real-use-checkpoint). What was built is in the
+spec's [Progress](spec.md#progress).
 
 **Goal:** log an incident in seconds and find it again
 ([R1–R4](spec.md#2-requirements-traceability),

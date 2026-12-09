@@ -1,0 +1,142 @@
+<app-header />
+
+<main class="log-entry">
+  <h1>Log an entry</h1>
+
+  @if (loadError(); as message) {
+    <p class="field-error" role="alert">{{ message }}</p>
+  }
+
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <fieldset>
+      <legend>What happened</legend>
+
+      <label for="person">Who did it</label>
+      @if (chosen().person; as person) {
+        <p class="chosen">
+          <span class="chip">{{ person.displayName }} · {{ person.context.displayName }}</span>
+          <button type="button" class="link" (click)="setPerson('personId', null)">Change</button>
+        </p>
+      } @else {
+        <app-person-picker inputId="person" [exclude]="onEntry()" (picked)="setPerson('personId', $event)" />
+        @if (controls.personId.invalid && controls.personId.touched) {
+          <p class="field-error">Pick the person this entry is about.</p>
+        }
+      }
+
+      <label for="bodyText">What happened, as facts</label>
+      <textarea id="bodyText" formControlName="bodyText" rows="5"></textarea>
+      @if (controls.bodyText.invalid && controls.bodyText.touched) {
+        <p class="field-error">Describe what happened.</p>
+      }
+
+      <label for="occurredAt">When it happened</label>
+      <input id="occurredAt" type="datetime-local" formControlName="occurredAt" />
+      @if (controls.occurredAt.invalid && controls.occurredAt.touched) {
+        <p class="field-error">Enter when it happened.</p>
+      }
+
+      <details>
+        <summary>More details</summary>
+
+        <label for="setting">Setting</label>
+        <select id="setting" formControlName="setting">
+          <option [ngValue]="null">Not set</option>
+          @for (s of settings; track s[0]) {
+            <option [ngValue]="s[0]">{{ s[1] }}</option>
+          }
+        </select>
+
+        <span class="group-label" id="categories-label">Categories</span>
+        <div class="options" role="group" aria-labelledby="categories-label">
+          @for (c of categories; track c[0]) {
+            <label class="option">
+              <input
+                type="checkbox"
+                [checked]="controls.categories.value.includes(c[0])"
+                (change)="toggleCategory(c[0], $any($event.target).checked)"
+              />
+              {{ c[1] }}
+            </label>
+          }
+        </div>
+
+        <span class="group-label" id="severity-label">Severity</span>
+        <div class="options inline" role="radiogroup" aria-labelledby="severity-label">
+          <label class="option"><input type="radio" formControlName="severity" [value]="null" /> Not set</label>
+          @for (s of severities; track s) {
+            <label class="option"><input type="radio" formControlName="severity" [value]="s" /> {{ s }}</label>
+          }
+        </div>
+
+        <label for="source">How I know</label>
+        <select id="source" formControlName="source">
+          <option [ngValue]="null">Not set</option>
+          @for (s of sources; track s[0]) {
+            <option [ngValue]="s[0]">{{ s[1] }}</option>
+          }
+        </select>
+
+        @if (isSecondhand()) {
+          <label for="toldBy">Who told me</label>
+          @if (chosen().toldBy; as person) {
+            <p class="chosen">
+              <span class="chip">{{ person.displayName }}</span>
+              <button type="button" class="link" (click)="setPerson('toldById', null)">Change</button>
+            </p>
+          } @else {
+            <app-person-picker inputId="toldBy" [exclude]="onEntry()" (picked)="setPerson('toldById', $event)" />
+          }
+        }
+
+        <label for="involved">Others involved</label>
+        <ul class="chips">
+          @for (person of chosen().involvedIds; track person.id) {
+            <li class="chip">
+              {{ person.displayName }}
+              <button type="button" class="link" [attr.aria-label]="'Remove ' + person.displayName" (click)="removePerson('involvedIds', person.id)">×</button>
+            </li>
+          }
+        </ul>
+        <app-person-picker inputId="involved" [exclude]="onEntry()" (picked)="addPerson('involvedIds', $event)" />
+
+        <label for="witnesses">Witnesses</label>
+        <ul class="chips">
+          @for (person of chosen().witnessIds; track person.id) {
+            <li class="chip">
+              {{ person.displayName }}
+              <button type="button" class="link" [attr.aria-label]="'Remove ' + person.displayName" (click)="removePerson('witnessIds', person.id)">×</button>
+            </li>
+          }
+        </ul>
+        <app-person-picker inputId="witnesses" [exclude]="onEntry()" (picked)="addPerson('witnessIds', $event)" />
+
+        <label for="quotes">Exact words, one quote per line</label>
+        <textarea id="quotes" formControlName="quotes" rows="3"></textarea>
+
+        <span class="group-label" id="feedback-label">Was any actionable or positive feedback given?</span>
+        <div class="options inline" role="radiogroup" aria-labelledby="feedback-label">
+          <label class="option"><input type="radio" formControlName="actionableFeedback" [value]="null" /> Not set</label>
+          <label class="option"><input type="radio" formControlName="actionableFeedback" [value]="true" /> Yes</label>
+          <label class="option"><input type="radio" formControlName="actionableFeedback" [value]="false" /> No</label>
+        </div>
+      </details>
+    </fieldset>
+
+    <details>
+      <summary>Effect on me</summary>
+      <label for="impact">Impact on my work, career or wellbeing</label>
+      <textarea id="impact" formControlName="impact" rows="3"></textarea>
+      <label for="feelings">How it made me feel</label>
+      <textarea id="feelings" formControlName="feelings" rows="3"></textarea>
+    </details>
+
+    @if (errorMessage(); as message) {
+      <p class="field-error" role="alert">{{ message }}</p>
+    }
+
+    <div class="actions">
+      <button type="submit" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Save entry' }}</button>
+    </div>
+  </form>
+</main>

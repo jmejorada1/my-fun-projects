@@ -1,0 +1,82 @@
+<article class="card">
+  <header>
+    <div class="who">
+      <strong>{{ view().personName }}</strong>
+      @if (view().person; as person) {
+        <span class="muted">· {{ person.context.displayName }}</span>
+      }
+      @if (view().setting; as setting) {
+        <span class="muted">· {{ setting }}</span>
+      }
+    </div>
+    <div class="when">
+      <time [attr.datetime]="entry().data.occurredAt">{{ entry().data.occurredAt | date: 'medium' }}</time>
+      @if (view().daysLate; as days) {
+        <span class="badge late" title="Recorded {{ entry().createdAt | date: 'medium' }}">
+          logged {{ days }} {{ days === 1 ? 'day' : 'days' }} later
+        </span>
+      }
+      @if (view().needsDetails) {
+        <span class="badge needs-details">needs details</span>
+      }
+    </div>
+  </header>
+
+  <p class="body">{{ entry().bodyText }}</p>
+
+  @if (entry().data.categories.length || entry().data.severity) {
+    <ul class="tags">
+      @for (c of entry().data.categories; track c) {
+        <li class="chip" [attr.title]="categoryLabels[c]">{{ categoryLabels[c] }}</li>
+      }
+      @if (entry().data.severity; as severity) {
+        <li class="chip severity">Severity {{ severity }}/5</li>
+      }
+    </ul>
+  }
+
+  @if (hasMore()) {
+    <details>
+      <summary>More</summary>
+      <dl>
+        @if (view().source; as source) {
+          <dt>How I know</dt>
+          <dd>{{ source }}@if (view().toldBy; as toldBy) { (told by {{ toldBy }})}</dd>
+        }
+        @if (view().involved.length) {
+          <dt>Others involved</dt>
+          <dd>{{ view().involved.join(', ') }}</dd>
+        }
+        @if (view().witnesses.length) {
+          <dt>Witnesses</dt>
+          <dd>{{ view().witnesses.join(', ') }}</dd>
+        }
+        @if (entry().data.quotes.length) {
+          <dt>Exact words</dt>
+          @for (quote of entry().data.quotes; track $index) {
+            <dd class="quote">“{{ quote }}”</dd>
+          }
+        }
+        @if (view().feedback; as feedback) {
+          <dt>Actionable or positive feedback given</dt>
+          <dd>{{ feedback }}</dd>
+        }
+        @if (entry().data.impact; as impact) {
+          <dt>Impact</dt>
+          <dd>{{ impact }}</dd>
+        }
+        @if (entry().data.feelings; as feelings) {
+          <dt>How it made me feel</dt>
+          <dd>{{ feelings }}</dd>
+        }
+      </dl>
+    </details>
+  }
+
+  <footer>
+    <span class="muted">Recorded {{ entry().createdAt | date: 'medium' }}</span>
+    <button type="button" class="delete" (click)="delete.emit(entry())" [disabled]="deleting()">
+      {{ deleting() ? 'Deleting…' : 'Delete' }}
+    </button>
+  </footer>
+</article>

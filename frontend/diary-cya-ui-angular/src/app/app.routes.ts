@@ -12,5 +12,11 @@ export const routes: Routes = [
       import('./features/timeline/timeline.component').then((m) => m.TimelineComponent),
     canActivate: [authGuard],
   },
+  {
+    path: 'entries/new',
+    loadComponent: () =>
+      import('./features/log-entry/log-entry.component').then((m) => m.LogEntryComponent),
+    canActivate: [authGuard],
+  },
   { path: '**', redirectTo: '' },
 ];

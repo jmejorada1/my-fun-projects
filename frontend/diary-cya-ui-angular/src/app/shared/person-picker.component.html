@@ -1,0 +1,40 @@
+<div class="picker">
+  <input
+    [id]="inputId()"
+    type="text"
+    [formControl]="query"
+    [placeholder]="placeholder()"
+    autocomplete="off"
+  />
+
+  @if (matches().length) {
+    <ul class="matches">
+      @for (person of matches(); track person.id) {
+        <li>
+          <button type="button" (click)="choose(person)">
+            {{ person.displayName }} <span class="context">{{ person.context.displayName }}</span>
+          </button>
+        </li>
+      }
+    </ul>
+  }
+
+  @if (canAdd()) {
+    <div class="add">
+      <span>Add “{{ trimmed() }}” as</span>
+      <select [formControl]="contextId" [attr.aria-label]="'Context for ' + trimmed()">
+        <option [ngValue]="null">context…</option>
+        @for (context of contexts(); track context.id) {
+          <option [ngValue]="context.id">{{ context.displayName }}</option>
+        }
+      </select>
+      <button type="button" (click)="add()" [disabled]="adding()">
+        {{ adding() ? 'Adding…' : 'Add' }}
+      </button>
+    </div>
+  }
+
+  @if (errorMessage(); as message) {
+    <p class="field-error" role="alert">{{ message }}</p>
+  }
+</div>

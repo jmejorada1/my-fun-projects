@@ -1,14 +1,67 @@
-<header class="toolbar">
-  <span class="title">CYA Diary</span>
-  <span class="user">
-    @if (currentUser(); as user) {
-      <span>{{ user.username }}</span>
-    }
-    <button type="button" (click)="logout()">Log out</button>
-  </span>
-</header>
+<app-header />
 
 <main class="timeline">
-  <h1>Timeline</h1>
-  <p class="empty">No entries yet.</p>
+  <div class="heading">
+    <h1>Timeline</h1>
+    <a routerLink="/entries/new" class="button">Log entry</a>
+  </div>
+
+  <form class="filters" [formGroup]="filters" aria-label="Filter entries">
+    <input type="search" formControlName="text" placeholder="Search entries" aria-label="Search entries" />
+    <select formControlName="personId" aria-label="Person">
+      <option [ngValue]="null">Anyone</option>
+      @for (person of people(); track person.id) {
+        <option [ngValue]="person.id">{{ person.displayName }}</option>
+      }
+    </select>
+    <select formControlName="context" aria-label="Context">
+      <option [ngValue]="null">Any context</option>
+      @for (context of contexts(); track context.id) {
+        <option [ngValue]="context.name">{{ context.displayName }}</option>
+      }
+    </select>
+    <select formControlName="category" aria-label="Category">
+      <option [ngValue]="null">Any category</option>
+      @for (c of categories; track c[0]) {
+        <option [ngValue]="c[0]">{{ c[1] }}</option>
+      }
+    </select>
+    <label>From <input type="date" formControlName="from" /></label>
+    <label>To <input type="date" formControlName="to" /></label>
+    @if (filtered()) {
+      <button type="button" (click)="clearFilters()">Clear filters</button>
+    }
+  </form>
+
+  @if (errorMessage(); as message) {
+    <p class="field-error" role="alert">{{ message }}</p>
+  }
+  @if (unreadableCount(); as count) {
+    <p class="notice" role="status">
+      {{ count }} {{ count === 1 ? 'entry' : 'entries' }} couldn’t be read by this version of the app.
+      They’re still in the database.
+    </p>
+  }
+
+  @if (loading()) {
+    <p class="muted">Loading…</p>
+  } @else if (total() === 0) {
+    <p class="empty">No entries yet. <a routerLink="/entries/new">Log the first one.</a></p>
+  } @else {
+    @if (filtered()) {
+      <p class="muted" role="status">Showing {{ visible().length }} of {{ total() }} entries.</p>
+    }
+    <ol class="entries">
+      @for (entry of visible(); track entry.id) {
+        <li>
+          <app-entry-card
+            [entry]="entry"
+            [people]="peopleById()"
+            [deleting]="deletingId() === entry.id"
+            (delete)="deleteEntry($event)"
+          />
+        </li>
+      }
+    </ol>
+  }
 </main>

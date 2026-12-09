@@ -1,6 +1,6 @@
 # CYA Diary (Angular) — Spec
 
-**Source:** [`frontend/diary-cya-ui-angular/requirements.txt`](../../../frontend/diary-cya-ui-angular/requirements.txt)  ·  **Date:** 2026-12-02  ·  **Status:** Draft. Derived from the [React diary spec](../diary-cya-ui-react/spec.md); its answers to the product questions carry over. The blocking questions are answered ([Q1](#q1), [Q21](#q21): Angular first), so Phase 1 can start. Phase 2 is design only.  ·  **Implementation plan:** [implementation-plan.md](implementation-plan.md)
+**Source:** [`frontend/diary-cya-ui-angular/requirements.txt`](../../../frontend/diary-cya-ui-angular/requirements.txt)  ·  **Date:** 2026-12-02  ·  **Status:** Draft. Derived from the [React diary spec](../diary-cya-ui-react/spec.md); its answers to the product questions carry over. The blocking questions are answered ([Q1](#q1), [Q21](#q21): Angular first), so Phase 1 can start. Phase 2 is design only. Phase 1 is in progress: plan Phase 4 is implemented but not yet verified ([Progress](#progress)).  ·  **Implementation plan:** [implementation-plan.md](implementation-plan.md)
 
 ## 1. Summary
 
@@ -759,6 +759,58 @@ T1–T9 are the same tasks as in the
 If the React diary built them first, tick them here as done, and the
 Angular work starts at T10 with only its own parts of T7 (service, port,
 CORS origin, precheck) ([Q21](#q21)).
+
+### Progress
+
+The [implementation plan](implementation-plan.md#phase-overview) builds
+Phase 1 in eight smaller phases. A task below is ticked only when its
+last part lands, so a finished plan phase may tick nothing.
+
+**Plan [Phase 4](implementation-plan.md#phase-4-log-entries-and-the-timeline),
+log entries and the timeline: implemented, not yet verified** (branch
+`diary-phase4-entries`, 2026-12-08). It covers parts of
+[T11–T14 and T17](#6-implementation-tasks), so no box is ticked yet.
+Entries are append-only for now: there's no editing, and soft delete
+with a warning ([Q4](#q4)) is the way to fix a mistake.
+
+- Entry schema, the entry part of [T12](#6-implementation-tasks)
+  (`diary/diary-schema.ts`): every entry field in
+  [§4.4](#44-entry-and-response-schemas) at `schemaVersion: 1`. Strict
+  on write, tolerant on read: invalid optional values are dropped,
+  unknown kinds ignored, other schema versions marked unreadable.
+- API layer, part of [T11](#6-implementation-tasks): `fetchAllPages`
+  (100 per page), people (list, create with the `-2`, `-3` slug retry
+  on a 409), contexts, and posts (list by user, create, soft delete).
+  `DiaryStore` loads people, contexts and entries together into
+  signals.
+- Log entry screen at `/entries/new`, part of
+  [T14](#6-implementation-tasks) without screenshots or "My response":
+  quick capture with the three required fields, "More details" and
+  "Effect on me", the person picker with inline add, `occurredAt`
+  defaulting to now.
+- Timeline, part of [T13](#6-implementation-tasks) without tag, status
+  or evidence: newest first by `occurredAt`; filters by person, context,
+  category and date range; text search; "logged N days later" and
+  "needs details" badges; delete with the warning.
+- Docs, part of [T17](#6-implementation-tasks): the app `README.md` has
+  the "Using it for real" checklist ([A16](#81-suggestions)) and the
+  backup and restore steps; the app `CLAUDE.md` describes the new
+  folders.
+
+**Still to verify before Phase 4 counts as done:**
+
+- [ ] `./scripts/quality/quality-gate.sh` and
+      `./scripts/quality/security-scan.sh` pass locally and in CI.
+- [ ] The plan's [manual checks](implementation-plan.md#phase-4-log-entries-and-the-timeline)
+      pass on the running stack: a required-fields-only entry and a full
+      one back-dated two days ("logged 2 days later"); every screen at
+      phone width; delete shows the warning and removes the entry; with
+      diary posts present, `docker-shutdown.sh --all` backs up before
+      wiping, and after a restore every entry's recorded-at time matches.
+- [ ] The IMDB Angular app still creates, edits and deletes posts, and
+      `./scripts/k8s-verify-static.sh` still passes.
+- [ ] The [real-use checkpoint](implementation-plan.md#real-use-checkpoint)
+      holds. No real incidents until it does.
 
 **posts API**
 
