@@ -35,11 +35,24 @@ its code: its domain registry and screens don't fit the diary.
   interceptors. `diary-headers.interceptor.ts` adds `X-Domain: diary/cya`
   to every request and `X-User-Id` once someone is logged in.
   `error.interceptor.ts` turns `ProblemDetail` errors into `AppHttpError`.
+  `diary-store.service.ts` loads people, contexts and the user's entries
+  together and keeps them in signals for every screen.
 - `api/`: one service per posts resource. Only these call `HttpClient`.
-- `features/`: one folder per screen.
-- Diary logic (`diary-schema.ts`, status, tags, lessons, counts) goes in
-  plain TypeScript functions with no Angular or browser APIs, so a later
-  mobile client can reuse it (spec §4.7).
+  `fetchAllPages` (`page.ts`) loads every page, 100 at a time.
+- `diary/`: the diary logic, as plain TypeScript functions with no
+  Angular or browser APIs, so a later mobile client can reuse it (spec
+  §4.7). `diary-schema.ts` is the `post.data` contract: strict on write
+  (`serializeEntry` throws), tolerant on read (`parseData` drops invalid
+  optional values, ignores unknown kinds, and marks other
+  `schemaVersion`s unreadable). `timeline.ts` sorts and filters;
+  `slug.ts` names new people.
+- `features/`: one folder per screen. `shared/`: the header and the
+  person picker.
+- `testing/`: fixtures and `HttpTestingController` helpers for specs.
+
+The entry schema is fixed at `schemaVersion: 1`. Later phases may add
+kinds, but never change or rename an entry field (plan, "Rules for every
+phase").
 
 ## Real data
 
