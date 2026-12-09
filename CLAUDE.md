@@ -17,10 +17,12 @@ Users post about IMDB titles and reply in threaded comments, scoped by a
 
 A second, private app reuses the same API: the **CYA diary** (domain
 `diary/cya`), a personal record of incidents with people and how I
-responded. It's being built in phases from
-[its spec](docs/specs/diary-cya-ui-angular/spec.md) and
-[plan](docs/specs/diary-cya-ui-angular/implementation-plan.md), and will
-hold real data, so it runs on Docker Compose only, never on Kubernetes.
+responded. The React version is the main UI and is being built in
+phases from [its spec](docs/specs/diary-cya-ui-react/spec.md) and
+[plan](docs/specs/diary-cya-ui-react/implementation-plan.md). An Angular
+version ([spec](docs/specs/diary-cya-ui-angular/spec.md)) is paused at
+its plan Phase 4. The diary will hold real data, so it runs on Docker
+Compose only, never on Kubernetes.
 
 ## Components
 
@@ -28,7 +30,7 @@ hold real data, so it runs on Docker Compose only, never on Kubernetes.
 |---|---|---|
 | API | [`backend/posts`](backend/posts) | Spring Boot 4 / Java 25, fully implemented |
 | Frontend | [`frontend/imdb-ui-angular`](frontend/imdb-ui-angular) | Angular 22, standalone + Signals, Vitest |
-| Diary UI | [`frontend/diary-cya-ui-angular`](frontend/diary-cya-ui-angular) | Angular 22, same stack; non-root nginx image. In progress |
+| Diary UI | [`frontend/diary-cya-ui-angular`](frontend/diary-cya-ui-angular) | Angular 22, same stack; non-root nginx image. Paused at plan Phase 4 |
 | Data loaders | [`backend/imdb-data-python`](backend/imdb-data-python) | One-off Python scripts, run via Docker |
 
 `deploy/docker/` holds the Prometheus and Grafana config that both stacks

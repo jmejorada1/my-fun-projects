@@ -1,6 +1,6 @@
 # CYA Diary (Angular) — Spec
 
-**Source:** [`frontend/diary-cya-ui-angular/requirements.txt`](../../../frontend/diary-cya-ui-angular/requirements.txt)  ·  **Date:** 2026-12-02  ·  **Status:** Draft. Derived from the [React diary spec](../diary-cya-ui-react/spec.md); its answers to the product questions carry over. The blocking questions are answered ([Q1](#q1), [Q21](#q21): Angular first), so Phase 1 can start. Phase 2 is design only. Phase 1 is in progress: plan Phase 4 is implemented but not yet verified ([Progress](#progress)).  ·  **Implementation plan:** [implementation-plan.md](implementation-plan.md)
+**Source:** [`frontend/diary-cya-ui-angular/requirements.txt`](../../../frontend/diary-cya-ui-angular/requirements.txt)  ·  **Date:** 2026-12-02  ·  **Status:** Draft. Derived from the [React diary spec](../diary-cya-ui-react/spec.md); its answers to the product questions carry over. The blocking questions are answered ([Q1](#q1), [Q21](#q21): Angular first), so Phase 1 can start. Phase 2 is design only. **Paused** (2026-12-08) at plan Phase 4, implemented but not yet verified ([Progress](#progress)): the [React diary](../diary-cya-ui-react/spec.md) is now the main UI and is finished first ([Q21](#q21)).  ·  **Implementation plan:** [implementation-plan.md](implementation-plan.md)
 
 ## 1. Summary
 
@@ -1025,6 +1025,8 @@ and [Q21](#q21) and [Q22](#q22) are new.
   starts.
 
   > **Answer:** Angular first, including the backend work. React maybe later (2026-12-03)
+  >
+  > Follow-up (2026-12-08): the React diary is now the main UI and is finished first, including the remaining `posts` work ([T2–T6](#6-implementation-tasks)). This app is paused at its plan Phase 4 (implemented, not verified). If it's resumed, its plan's [If the React diary went first](implementation-plan.md#if-the-react-diary-went-first) applies.
 
 - <a id="q22"></a>**Q22. Keeping the two in step.** If both UIs are
   built, they read and write the same entries, so their
@@ -1036,6 +1038,8 @@ and [Q21](#q21) and [Q22](#q22) are new.
   entries.
 
   > **Answer:** deferred until the React diary starts. Until then the Angular app is the only UI and holds real entries (2026-12-03)
+  >
+  > Follow-up (2026-12-08), as the React diary starts: copy this app's `src/app/diary/` modules and their tests into the React app, and change both in the same PR if `schemaVersion` ever changes. The React diary holds the real entries, not this one. None had been logged here.
 
 **Running it**
 
