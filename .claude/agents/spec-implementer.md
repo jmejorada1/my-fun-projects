@@ -69,11 +69,12 @@ record the proposal. If you must deviate, document why.
 When all tasks are done, run:
 
 ```bash
-./scripts/quality/quality-gate.sh --base <BASE_REF>
+./scripts/quality/quality-gate.sh --base <BASE_REF> --threshold <n>
 ```
 
-It runs each touched component's full test suite and fails if coverage of
-changed lines is below 85%. If it fails, read `.quality/diff-cover-*.md`
+Use the coverage threshold you were given, or 85 if none was. The gate
+runs each touched component's full test suite and fails if coverage of
+changed lines is below that threshold. If it fails, read `.quality/diff-cover-*.md`
 for the uncovered lines, add meaningful tests, and re-run. If only the
 Testcontainers tests fail for environmental reasons (see
 `backend/posts/CLAUDE.md`), re-run with `--unit-only` and say so. Don't

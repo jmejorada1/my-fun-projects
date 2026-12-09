@@ -158,6 +158,18 @@ acts only on the calls in its "Applies to" column. A hook that exits
 with 2 blocks the tool call, and Claude Code shows its message to the
 agent so it can try another way.
 
+What each hook is for:
+- **`reviewers-read-only.sh`** keeps the three reviewers read-only, which
+  their tool lists can't enforce because they still need Bash.
+- **`block-destructive-commands.sh`** stops the implementer and planner
+  from committing, pushing, discarding work or deleting data. The pipeline
+  never commits, so one reset or clean would wipe out the whole run.
+- **`protect-applied-migrations.sh`** stops any session from editing a
+  Flyway migration that may already have been applied to a database.
+- **`require-fresh-security-scan.sh`** makes sure the security auditor
+  never triages missing or stale scan results. It checks that the scan
+  ran on the current code, not what the scan found.
+
 | Hook | Checks | Applies to | Blocks the call when | Tells the agent |
 |---|---|---|---|---|
 | [`reviewers-read-only.sh`](.claude/hooks/reviewers-read-only.sh) | Bash | the three reviewers | the line writes output to a file, runs a command substitution, or runs any command not on the read-only list | why it was blocked |
@@ -476,6 +488,15 @@ pipeline are ignored and raised as open questions.
   auditor checks `base=` in the stamp itself. A `SendMessage` whose agent
   ID isn't in the session transcript is let through. A change to any
   file git doesn't ignore, docs included, makes the scan stale.
+- **The gate scripts are prompted steps, not hooks.** A hook can only
+  pass or block a call. `security-scan.sh` fails on pre-existing CVEs and
+  false positives, and `mutation-report.sh` never fails; both need an
+  agent's triage. `quality-gate.sh` could run as a `SubagentStop` hook on
+  the implementer, but that hook would need `BASE_REF` and the threshold
+  from a file and a `stop_hook_active` guard against looping. It would
+  rerun full test suites each time the implementer stops, and it can't
+  judge when the `--unit-only` fallback applies. The orchestrator and CI
+  already rerun the gate, so the hook would add no check that's missing.
 - **The dependency scan reports the whole manifest.** Any PR that
   touches `pom.xml` fails until the existing blocking CVEs are fixed.
   This is deliberate. The auditor labels such items pre-existing, so
