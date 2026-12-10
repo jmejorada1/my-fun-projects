@@ -1,0 +1,85 @@
+# CLAUDE.md — CYA diary (React)
+
+The main diary UI: a private record of incidents with people and how I
+responded, on the posts API under the `diary/cya` domain. Built in
+phases: [spec](../../docs/specs/diary-cya-ui-react/spec.md),
+[implementation plan](../../docs/specs/diary-cya-ui-react/implementation-plan.md).
+Read both before adding a feature; the plan says which phase owns it.
+The repo's first React app.
+
+## Commands
+
+```bash
+npm ci
+npm run dev                  # http://localhost:4300, API on :8080
+npm run build                # tsc -b, then vite build into dist/
+npx vitest run [file]        # tests once; `npm test` watches
+npm run test:coverage        # what the quality gate runs (Cobertura in coverage/)
+npx prettier --check .
+```
+
+In the Docker stack the app is the `diary-ui-react` service on
+`DIARY_REACT_UI_PORT` (4300); `./scripts/docker-reload.sh diary-react`
+rebuilds just this app. The quality gate component is `diary-ui-react`.
+
+## Stack
+
+Spec [Q10](../../docs/specs/diary-cya-ui-react/spec.md#q10): React 19 with
+strict TypeScript 7, Vite, React Router (declarative `<Routes>`), Vitest
+with React Testing Library, plain `fetch`, CSS modules. No state library
+and no component library. TypeScript 7 has no JS API, so tools that need
+one can't load it; that's why `stryker.config.mjs` points `tsconfigFile` at
+a missing file.
+
+## Code style
+
+- Function components and hooks. Keep components to view state and
+  events; anything that isn't about rendering goes in a plain `.ts`
+  module.
+- `erasableSyntaxOnly` is on: no enums, namespaces or constructor
+  parameter properties.
+- CSS modules next to each component (`Name.module.css`); the color
+  tokens live in `src/index.css`.
+- Tests sit next to the code as `*.spec.ts(x)`. Stub `fetch` with
+  `src/test/fetch.ts` rather than mocking the `api/` modules, so the
+  request helper is exercised too. `src/test/setup.ts` logs out and
+  clears `localStorage` after every test.
+
+## Layout
+
+- `core/`: `config.ts` (runtime API URL), `session.ts` (who is logged in,
+  kept in `localStorage`; `useCurrentUser()` re-renders on login and
+  logout), `http.ts` (`apiRequest`: adds `X-Domain: diary/cya`, and
+  `X-User-Id` once someone is logged in; turns `ProblemDetail` errors
+  into `AppHttpError`), `RequireAuth.tsx`.
+- `api/`: one module per posts resource. Only these call `apiRequest`,
+  and only `apiRequest` calls `fetch` (besides `config.ts`).
+- `features/`: one folder per screen. `shared/`: the header.
+- `test/`: fetch stubs and fixtures for specs.
+
+From Phase 4, `diary/` holds the diary logic copied from the Angular
+diary's `src/app/diary/` with its tests (spec
+[Q22](../../docs/specs/diary-cya-ui-react/spec.md#q22)). It stays plain
+TypeScript with no React or browser APIs, so a later mobile client can
+reuse it. If `schemaVersion` ever changes, change both apps in the same
+PR.
+
+## Real data
+
+This app holds the real diary entries:
+
+- Render user text only as JSX text. No `dangerouslySetInnerHTML`, no
+  `href` or `src` built from user input
+  ([`react-security.md`](../../.claude/rules/react-security.md)).
+- Never add a mock-data loader for `diary/cya`: mock entries would sit
+  next to real ones. Tests use fixtures.
+- The image runs nginx as a non-root user. Keep it that way (spec §4.8).
+
+## Runtime API URL
+
+API modules go through `apiRequest`, which reads `getApiBaseUrl()`;
+never hardcode a URL. At container start, `write-config.sh` (run by the
+nginx image's entrypoint) writes `config.json` from `API_BASE_URL`, and
+`main.tsx` awaits `loadApiConfig()` before the first render. In tests
+and `npm run dev` there's no `config.json`, so the default
+`http://localhost:8080` applies.
