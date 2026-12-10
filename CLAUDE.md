@@ -30,7 +30,8 @@ Compose only, never on Kubernetes.
 |---|---|---|
 | API | [`backend/posts`](backend/posts) | Spring Boot 4 / Java 25, fully implemented |
 | Frontend | [`frontend/imdb-ui-angular`](frontend/imdb-ui-angular) | Angular 22, standalone + Signals, Vitest |
-| Diary UI | [`frontend/diary-cya-ui-angular`](frontend/diary-cya-ui-angular) | Angular 22, same stack; non-root nginx image. Paused at plan Phase 4 |
+| Diary UI | [`frontend/diary-cya-ui-react`](frontend/diary-cya-ui-react) | React 19, strict TypeScript, Vite, React Router, Vitest + RTL, CSS modules; non-root nginx image. The main diary UI |
+| Diary UI (Angular) | [`frontend/diary-cya-ui-angular`](frontend/diary-cya-ui-angular) | Angular 22, same stack as the IMDB app; non-root nginx image. Paused at plan Phase 4 |
 | Data loaders | [`backend/imdb-data-python`](backend/imdb-data-python) | One-off Python scripts, run via Docker |
 
 `deploy/docker/` holds the Prometheus and Grafana config that both stacks
@@ -46,7 +47,7 @@ not `docker-compose`).
 
 ```bash
 ./scripts/docker-run.sh [bigotry-data] [standard-data] [--all]  # precheck, build, up; seed flags imply detached
-./scripts/docker-reload.sh [frontend|diary-angular|backend]  # rebuild + redeploy, no port precheck
+./scripts/docker-reload.sh [frontend|diary-react|diary-angular|backend]  # rebuild + redeploy, no port precheck
 ./scripts/docker-shutdown.sh [--all [--force]]  # down; --all also wipes the DB volume
 ./scripts/docker-hard-clean.sh [--force]        # down -v --rmi all --remove-orphans
 ./scripts/docker-clean-rebuild.sh [run args]    # hard-clean, build --no-cache, docker-run

@@ -321,6 +321,7 @@ existing code doesn't block new work.
 |---|---|---|
 | `backend/posts` | JaCoCo (`pom.xml`), `target/site/jacoco/jacoco.xml` | `lombok.config` marks Lombok code `@Generated`, so JaCoCo leaves it out. MapStruct impls and `PostsApplication` are excluded |
 | `frontend/imdb-ui-angular` | `@vitest/coverage-v8`, Cobertura XML | Includes every file under `src/app/**/*.ts`, so a file no test imports still counts as 0%, not as missing |
+| `frontend/diary-cya-ui-react` (component `diary-ui-react`) | `@vitest/coverage-v8`, Cobertura XML (settings in `vite.config.ts`) | Includes every file under `src/**/*.{ts,tsx}` except specs, `src/test/` and `main.tsx` |
 | `frontend/diary-cya-ui-angular` (component `diary-ui-angular`) | Same as the IMDB app | Same settings, run by the same function in the script |
 | `backend/imdb-data-python` | `pytest-cov` (`requirements-dev.txt`) | No tests exist yet. The first change to a loader must add `tests/` |
 
@@ -350,7 +351,7 @@ Scanners find patterns, not logic flaws. That's why the
 ```bash
 ./scripts/quality/mutation-report.sh                       # changed files vs. main
 ./scripts/quality/mutation-report.sh --base <ref>
-./scripts/quality/mutation-report.sh --all [posts|frontend|diary-ui-angular] # whole-codebase baseline
+./scripts/quality/mutation-report.sh --all [posts|frontend|diary-ui-react|diary-ui-angular] # whole-codebase baseline
 ```
 
 Coverage shows which lines ran; mutation testing shows whether a test
@@ -364,6 +365,7 @@ survivor as a real gap or harmless. It's too slow for CI.
 |---|---|---|
 | `backend/posts` | [PIT](https://pitest.org) (`pitest-maven` in `pom.xml`) | Unit tests only: Testcontainers tests are too slow to rerun per mutant, so code they alone reach shows as "no coverage". Skips `dto`, `entity`, `config` and `repository`: no logic worth mutating, and Spring-wired classes give false survivors. Under a minute for the whole backend |
 | `frontend/imdb-ui-angular` | [Stryker](https://stryker-mutator.io) ([`stryker.config.mjs`](frontend/imdb-ui-angular/stryker.config.mjs)) | Mutates files that have a matching `.spec.ts`, except `core/domain/configs/` (display data); templates aren't mutated. Each mutant reruns `ng test`, so expect a few seconds per mutant. Builds with [`tsconfig.stryker.json`](frontend/imdb-ui-angular/tsconfig.stryker.json), because some mutants otherwise fail template type-checking and abort the run |
+| `frontend/diary-cya-ui-react` | Stryker with its Vitest runner ([`stryker.config.mjs`](frontend/diary-cya-ui-react/stryker.config.mjs)) | Mutates `.ts` and `.tsx` files that have a matching `.spec.ts(x)`. Runs only the tests that cover each mutant, so it's much faster than the Angular apps |
 | `frontend/diary-cya-ui-angular` | Stryker ([`stryker.config.mjs`](frontend/diary-cya-ui-angular/stryker.config.mjs)) | Same setup as the IMDB app |
 | `backend/imdb-data-python` | none | No tests yet |
 
