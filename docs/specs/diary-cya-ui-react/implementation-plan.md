@@ -1,6 +1,6 @@
 # CYA Diary (React) — Implementation Plan
 
-**Spec:** [spec.md](spec.md)  ·  **Date:** 2026-11-24  ·  **Status:** Draft, for Phase 1 of the spec only
+**Spec:** [spec.md](spec.md)  ·  **Date:** 2026-11-24  ·  **Status:** Draft, for Phase 1 of the spec only. Since 2026-12-08 this is the main diary UI and is finished first ([Q21](spec.md#q21)). Phases 1–2 and the domain seed are already done by the Angular diary, so work starts with [Phase 3](#phase-3-domain-scaffold-and-login)'s UI part.
 
 This plan splits the spec's Phase 1 tasks
 ([T1–T17](spec.md#6-implementation-tasks)) into eight phases. Each phase
@@ -15,18 +15,42 @@ real data. After that, each phase adds one feature end to end, from
 build) is in the spec. This plan covers the order, what each phase
 proves, and how to check it.
 
+### The Angular diary went first
+
+The [Angular diary](../diary-cya-ui-angular/implementation-plan.md) was
+built first, through its Phase 4, and is now paused
+([Q21](spec.md#q21)). Its backend and script work is on `main` and stays
+done:
+
+- Skip [Phase 1](#phase-1-localhost-only-stack) and
+  [Phase 2](#phase-2-backups-and-wipe-guard).
+- In [Phase 3](#phase-3-domain-scaffold-and-login), skip `V19` and its
+  test, since the domain exists. Add this app's service, port and CORS
+  origin next to the Angular diary's, and don't replace them.
+- In [Phase 4](#phase-4-log-entries-and-the-timeline), start the entry
+  schema, the timeline logic and the slug helpers from copies of the
+  Angular diary's `src/app/diary/` modules and their tests
+  ([Q22](spec.md#q22)).
+- Phases 5, 7 and 8 do their `posts` work here, since the Angular diary
+  never reached them. If it's resumed later, it skips that work
+  ([its plan](../diary-cya-ui-angular/implementation-plan.md#if-the-react-diary-went-first)).
+
+Names, so both diaries can run at once ([Q9](spec.md#q9)): compose
+service and quality-gate component `diary-ui-react`, port variable
+`DIARY_REACT_UI_PORT` (4300), reload target `diary-react`.
+
 ## Phase overview
 
-| Phase | Adds | Spec tasks | posts | Migration | Real use |
-|---|---|---|---|---|---|
-| [1. Localhost-only stack](#phase-1-localhost-only-stack) | Every published port bound to `127.0.0.1` | [T7](spec.md#6-implementation-tasks) (part), [T6](spec.md#6-implementation-tasks) (part) | No | — | — |
-| [2. Backups and wipe guard](#phase-2-backups-and-wipe-guard) | `db-backup.sh`, `db-restore.sh`, the wipe guard | [T8, T9](spec.md#6-implementation-tasks) | No | — | — |
-| [3. Domain, scaffold and login](#phase-3-domain-scaffold-and-login) | `diary/cya` domain, the React app, login | [T1, T10, T16](spec.md#6-implementation-tasks), parts of [T7, T11, T17](spec.md#6-implementation-tasks) | Seed only | `V19` | — |
-| [4. Log entries and the timeline](#phase-4-log-entries-and-the-timeline) | Log, list, filter and delete entries | Parts of [T11–T14, T17](spec.md#6-implementation-tasks) | No | — | **Starts** (append-only) |
-| [5. Editing and history](#phase-5-editing-and-history) | Editable `data`, revisions, entry detail | [T3](spec.md#6-implementation-tasks), parts of [T6, T11, T14, T15](spec.md#6-implementation-tasks) | Yes | `V20` | Edits leave history |
-| [6. Responses and tags](#phase-6-responses-and-tags) | Responses, tag groups, status, outcomes, lessons | Parts of [T11–T15](spec.md#6-implementation-tasks) | No | — | Full entry model, responses tracked |
-| [7. Screenshots](#phase-7-screenshots) | Attachments in the API and the UI | [T4, T5](spec.md#6-implementation-tasks), parts of [T6, T11, T13–T15](spec.md#6-implementation-tasks) | Yes | `V21` | Evidence |
-| [8. People and rename](#phase-8-people-and-rename) | People pages with counts and lessons, renaming a person | [T2](spec.md#6-implementation-tasks), parts of [T11, T15, T17](spec.md#6-implementation-tasks) | Yes | — | Phase 1 complete |
+| Phase | Adds | Spec tasks | posts | Migration | Real use | Status |
+|---|---|---|---|---|---|---|
+| [1. Localhost-only stack](#phase-1-localhost-only-stack) | Every published port bound to `127.0.0.1` | [T7](spec.md#6-implementation-tasks) (part), [T6](spec.md#6-implementation-tasks) (part) | No | — | — | Done by the Angular diary |
+| [2. Backups and wipe guard](#phase-2-backups-and-wipe-guard) | `db-backup.sh`, `db-restore.sh`, the wipe guard | [T8, T9](spec.md#6-implementation-tasks) | No | — | — | Done by the Angular diary |
+| [3. Domain, scaffold and login](#phase-3-domain-scaffold-and-login) | `diary/cya` domain, the React app, login | [T1, T10, T16](spec.md#6-implementation-tasks), parts of [T7, T11, T17](spec.md#6-implementation-tasks) | Seed only | `V19` | — | **Next.** Domain seed done by the Angular diary |
+| [4. Log entries and the timeline](#phase-4-log-entries-and-the-timeline) | Log, list, filter and delete entries | Parts of [T11–T14, T17](spec.md#6-implementation-tasks) | No | — | **Starts** (append-only) | Not started |
+| [5. Editing and history](#phase-5-editing-and-history) | Editable `data`, revisions, entry detail | [T3](spec.md#6-implementation-tasks), parts of [T6, T11, T14, T15](spec.md#6-implementation-tasks) | Yes | `V20` | Edits leave history | Not started |
+| [6. Responses and tags](#phase-6-responses-and-tags) | Responses, tag groups, status, outcomes, lessons | Parts of [T11–T15](spec.md#6-implementation-tasks) | No | — | Full entry model, responses tracked | Not started |
+| [7. Screenshots](#phase-7-screenshots) | Attachments in the API and the UI | [T4, T5](spec.md#6-implementation-tasks), parts of [T6, T11, T13–T15](spec.md#6-implementation-tasks) | Yes | `V21` | Evidence | Not started |
+| [8. People and rename](#phase-8-people-and-rename) | People pages with counts and lessons, renaming a person | [T2](spec.md#6-implementation-tasks), parts of [T11, T15, T17](spec.md#6-implementation-tasks) | Yes | — | Phase 1 complete | Not started |
 
 [Task coverage](#task-coverage) shows where each part of every spec task
 lands, so nothing falls between phases.
@@ -39,8 +63,9 @@ lands, so nothing falls between phases.
   `./scripts/quality/security-scan.sh` is clean, locally and in CI.
 - `./scripts/docker-run.sh` brings the whole stack up, and the phase's
   manual checks pass on it.
-- The Angular app still works: its tests pass, and a post can be
+- The IMDB Angular app still works: its tests pass, and a post can be
   created, edited and deleted on `http://localhost:${FRONTEND_PORT}`.
+  The paused Angular diary's tests still pass.
 - `./scripts/k8s-verify-static.sh` still passes.
 - The docs the phase changes are updated in the same PR (listed per
   phase).
@@ -56,8 +81,9 @@ lands, so nothing falls between phases.
   `outcome` and `nextTime`, so later charts
   ([§4.11](spec.md#411-future-visualizing-incidents-and-responses)) can
   read every response ever logged.
-- **Migrations are forward-only.** `V19`–`V21` are claimed by this plan,
-  since the diary goes before quit-habit ([Q11](spec.md#q11)). Rolling a
+- **Migrations are forward-only.** `V19`–`V21` are claimed by the
+  diary, since it goes before quit-habit ([Q11](spec.md#q11)). `V19` is
+  already applied (from the Angular diary). Rolling a
   phase back means reverting the PR's code; a migration that has run
   stays, and must be harmless to the code before it (new tables and a
   defaulted column are).
@@ -171,11 +197,11 @@ needs `--force`.
 **Changes, running it**
 
 - The diary parts of [T7](spec.md#6-implementation-tasks):
-  `diary-ui` compose service on `DIARY_UI_PORT` (default 4300,
-  [Q9](spec.md#q9)) behind `BIND_ADDRESS`; `DIARY_UI_PORT` in
-  `.env.example`; `APP_CORS_ALLOWED_ORIGINS` as a comma-separated list of
-  both UI origins; the port in `docker-precheck.sh` and the printed URLs;
-  a `diary` target in `docker-reload.sh`.
+  `diary-ui-react` compose service on `DIARY_REACT_UI_PORT` (default
+  4300, [Q9](spec.md#q9)) behind `BIND_ADDRESS`; `DIARY_REACT_UI_PORT`
+  in `.env.example`; this UI's origin added to `APP_CORS_ALLOWED_ORIGINS`;
+  the port in `docker-precheck.sh` and the printed URLs; a `diary-react`
+  target in `docker-reload.sh`, and the service in its all-services list.
 
 **Changes, diary UI**
 
@@ -183,8 +209,10 @@ needs `--force`.
   [Q10](spec.md#q10) stack: React, strict TypeScript, Vite, React
   Router, Vitest, React Testing Library, plain `fetch`, CSS modules
   ([T10](spec.md#6-implementation-tasks)).
-- Dockerfile: Node build stage, then `nginx:alpine`, non-root. An
-  entrypoint writes `/config.json` from `API_BASE_URL`.
+- Dockerfile: Node build stage, then the unprivileged nginx image, as
+  in the Angular diary's
+  ([§4.8](spec.md#48-running-it-safely-with-real-data)). An entrypoint
+  writes `/config.json` from `API_BASE_URL`.
 - API layer, first part ([T11](spec.md#6-implementation-tasks)): the
   request helper (`X-Domain: diary/cya`, `X-User-Id`, `ProblemDetail`
   to message), config loading, and users.
@@ -193,9 +221,15 @@ needs `--force`.
 
 **Changes, quality and docs**
 
-- `scripts/quality/quality-gate.sh`: component `diary-ui`, with Vitest coverage
-  as Cobertura. `.github/workflows/quality.yml`: `npm ci` and tests for
-  the new app ([T16](spec.md#6-implementation-tasks)).
+- Quality tooling for the repo's first React app
+  ([T16](spec.md#6-implementation-tasks)):
+  `scripts/quality/quality-gate.sh` gets a `gate_react` function and
+  the component `diary-ui-react`, with Vitest coverage as Cobertura; its
+  path goes in `touched_components` (`scripts/quality/lib-tools.sh`);
+  `.github/workflows/quality.yml` gets `npm ci` and tests for the new
+  app, with its lockfile in the npm cache paths; the lockfile goes in
+  `security-scan.sh`'s `MANIFESTS`; `mutation-report.sh` runs Stryker on
+  it.
 - App `CLAUDE.md`, a first app `README.md`, root `CLAUDE.md` component
   table and "What this is", and the new `.claude/rules/` file for
   rendering user content in the React apps (parts of
@@ -212,14 +246,16 @@ needs `--force`.
 
 **Manual checks**
 
-1. `./scripts/docker-run.sh`. The diary is on
-   `http://localhost:4300`, the Angular app still on 4200.
+1. `./scripts/docker-run.sh`. The React diary is on
+   `http://localhost:4300`, the IMDB Angular app still on 4200 and the
+   Angular diary on 4301.
 2. Register a user in the diary. In dev tools, requests carry
    `X-Domain: diary/cya`.
-3. The Angular app's calls still pass CORS.
-4. `./scripts/docker-reload.sh diary` rebuilds only the diary.
-5. A trial run of `quality-gate.sh` that touches only the diary app
-   gates `diary-ui`.
+3. Both Angular apps' calls still pass CORS.
+4. `./scripts/docker-reload.sh diary-react` rebuilds only the React
+   diary.
+5. A trial run of `quality-gate.sh` that touches only the React diary
+   gates `diary-ui-react`.
 
 **Done when:** both UIs run side by side and the gate covers the new
 app.
@@ -237,7 +273,9 @@ no editing (it would leave no history until
 
 **Changes, diary UI**
 
-- `diary-schema.ts`, entry part ([T12](spec.md#6-implementation-tasks)):
+- `diary-schema.ts`, entry part ([T12](spec.md#6-implementation-tasks)),
+  with `timeline.ts` and `slug.ts`: copied from the Angular diary's
+  `src/app/diary/` with their tests ([Q22](spec.md#q22)). They already
   parse and serialize every entry field in
   [§4.4](spec.md#44-entry-and-response-schemas) at `schemaVersion: 1`,
   categories, settings, sources, severity 1 to 5. Unknown kinds are
@@ -293,6 +331,11 @@ Start logging real incidents only when all of these hold:
       `POSTGRES_PASSWORD` set in `.env` before the volume was created
       (or the volume recreated after setting it), `BACKUP_DIR` outside
       the repo.
+- [ ] Test data is cleared. People belong to the whole `diary/cya`
+      domain, not to a user, so test people from either diary would show
+      in the real person picker. Wipe with `docker-shutdown.sh --all`
+      (it backs up first) and reseed the IMDB data if wanted. No real
+      entries existed on 2026-12-08 ([Q22](spec.md#q22)).
 
 Until [Phase 7](#phase-7-screenshots), keep screenshots in a private
 folder and attach them then. Their upload time will be later than the
@@ -344,7 +387,8 @@ behind ([N3](spec.md#2-requirements-traceability),
 1. Edit an entry twice. History shows two earlier versions, newest
    first, with what changed.
 2. Save without changing anything: no new version.
-3. Edit a post in the Angular app: still works, and its `data` is kept.
+3. Edit a post in the IMDB Angular app: still works, and its `data` is
+   kept.
 4. Entries logged in [Phase 4](#phase-4-log-entries-and-the-timeline)
    open and edit normally (they start at revision 1).
 
@@ -531,7 +575,7 @@ Where each part of every spec task lands.
 | [T3](spec.md#6-implementation-tasks) Editable `data`, revisions | [5](#phase-5-editing-and-history) |
 | [T4, T5](spec.md#6-implementation-tasks) Attachments | [7](#phase-7-screenshots) |
 | [T6](spec.md#6-implementation-tasks) posts and security docs | LAN exposure [1](#phase-1-localhost-only-stack); revisions [5](#phase-5-editing-and-history); attachments and upload review [7](#phase-7-screenshots); rename [8](#phase-8-people-and-rename) |
-| [T7](spec.md#6-implementation-tasks) Compose, `.env`, CORS, precheck | `BIND_ADDRESS` [1](#phase-1-localhost-only-stack); `BACKUP_DIR` [2](#phase-2-backups-and-wipe-guard); `diary-ui`, `DIARY_UI_PORT`, CORS, precheck [3](#phase-3-domain-scaffold-and-login) |
+| [T7](spec.md#6-implementation-tasks) Compose, `.env`, CORS, precheck | `BIND_ADDRESS` [1](#phase-1-localhost-only-stack); `BACKUP_DIR` [2](#phase-2-backups-and-wipe-guard); `diary-ui-react`, `DIARY_REACT_UI_PORT`, CORS, precheck [3](#phase-3-domain-scaffold-and-login) |
 | [T8, T9](spec.md#6-implementation-tasks) Backups, wipe guard | [2](#phase-2-backups-and-wipe-guard); re-checked with diary data in [4](#phase-4-log-entries-and-the-timeline) and [7](#phase-7-screenshots) |
 | [T10](spec.md#6-implementation-tasks) Scaffold | [3](#phase-3-domain-scaffold-and-login) |
 | [T11](spec.md#6-implementation-tasks) API layer | helper, users [3](#phase-3-domain-scaffold-and-login); resources, posts [4](#phase-4-log-entries-and-the-timeline); PATCH, revisions [5](#phase-5-editing-and-history); replies [6](#phase-6-responses-and-tags); attachments [7](#phase-7-screenshots); rename [8](#phase-8-people-and-rename) |

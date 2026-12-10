@@ -1,6 +1,6 @@
 # CYA Diary (React) — Spec
 
-**Source:** [`frontend/diary-cya-ui-react/requirements.txt`](../../../frontend/diary-cya-ui-react/requirements.txt)  ·  **Date:** 2026-11-23  ·  **Status:** Draft. [Q1](#q1) is answered, so Phase 1 can start. Phase 2 is design only.  ·  **Implementation plan:** [implementation-plan.md](implementation-plan.md)
+**Source:** [`frontend/diary-cya-ui-react/requirements.txt`](../../../frontend/diary-cya-ui-react/requirements.txt)  ·  **Date:** 2026-11-23  ·  **Status:** Draft. [Q1](#q1) is answered, so Phase 1 can start. Phase 2 is design only. Since 2026-12-08 this is the main diary UI and is finished first ([Q21](#q21)); the [Angular diary](../diary-cya-ui-angular/spec.md) is paused at its plan Phase 4.  ·  **Implementation plan:** [implementation-plan.md](implementation-plan.md)
 
 ## 1. Summary
 
@@ -32,6 +32,18 @@ quit-habit. `posts` needs three new domain-agnostic features: file
 attachments, editable `data` with revision history, and renaming a
 resource.
 
+**Relation to the Angular diary.**
+[`diary-cya-ui-angular`](../diary-cya-ui-angular/spec.md) is the same
+product in Angular ([D11](#decisions-already-made-by-the-user-2026-11-23)).
+It was built first, through its plan Phase 4, and landed the shared work
+that's on `main`: the `diary/cya` domain, the localhost binding, backups
+and the wipe guard ([T1, T7–T9](#6-implementation-tasks)). On 2026-12-08
+this React app became the main diary UI. It's finished first, does the
+remaining `posts` work ([T2–T6](#6-implementation-tasks)), and holds the
+real entries. The Angular diary is paused. Both apps read and write the
+same entries, so this app starts from copies of the Angular diary's
+diary logic ([Q22](#q22)).
+
 ### Decisions already made (by the user, 2026-11-23)
 
 | # | Decision | Consequence for this spec |
@@ -46,6 +58,7 @@ resource.
 | D8 | **Lessons from past incidents, in Phase 1** (2026-11-24) | The entry form and each person's page show earlier outcomes and "next time" notes for that person ([§4.7](#47-frontend)). Computed in the browser |
 | D9 | **Visualizing incidents and responses: design now, build later** (2026-11-24) | [§4.11](#411-future-visualizing-incidents-and-responses) lists the views and the data each needs. Phase 1 stores that data but draws no charts |
 | D10 | **Reflections in LLM summaries: decided per summary** (2026-11-24) | `outcome` and `nextTime` are sent only when ticked on the consent screen, unticked by default, like tags ([Q17](#q17), [§4.9](#49-phase-2-llm-summary-design-only)) |
+| D11 | **Two diary UIs; this React one is the main one** (2026-12-08). The [Angular diary](../diary-cya-ui-angular/spec.md) was built first, through its plan Phase 4, and is paused | This app is finished first, does the remaining `posts` work and holds real entries. Its names (`diary-ui-react`, `DIARY_REACT_UI_PORT`) differ from the Angular diary's, so both can run at once ([Q21](#q21), [Q22](#q22)) |
 
 Logging from a phone and a printable report export were offered and not
 chosen, so they're out of Phase 1. **Assumption:** one user, on their own
@@ -88,8 +101,9 @@ personal laptop.
 - **A mock-data loader.** Mock entries would sit in the same domain as
   real ones. Tests use fixtures instead.
 - **Kubernetes** for the diary UI ([Q7](#q7)).
-- Changes to the Angular app or the IMDB domains, beyond the shared
-  port-binding and CORS config.
+- Changes to the Angular apps (the IMDB app and the paused Angular
+  diary) or the IMDB domains, beyond the shared port-binding and CORS
+  config.
 
 ## 4. Design
 
@@ -97,7 +111,10 @@ personal laptop.
 
 Checked against the code on 2026-11-23. It agrees with the
 [quit-habit audit](../quit-habit-ui-react/spec.md#4-what-the-current-backend-supports)
-and adds what this app needs.
+and adds what this app needs. Since then the Angular diary has landed
+the localhost binding, the backups, the wipe guard and the `diary/cya`
+domain ([T1, T7–T9](#6-implementation-tasks)); the other rows still
+hold.
 
 | Capability | Today | Diary needs |
 |---|---|---|
@@ -379,7 +396,7 @@ at personal scale (hundreds of screenshots) size isn't an issue ([A12](#81-sugge
 New, generic.
 
 - `PostUpdateRequest` gains an optional `data`. `null` keeps the current
-  `data`, so the Angular app's PATCH calls behave as before. `{}` clears
+  `data`, so the IMDB Angular app's PATCH calls behave as before. `{}` clears
   it. It replaces the whole object; it doesn't merge.
 - Migration `V<n>__create_post_revision_table.sql` adds
   `post_revision (id, post_id, domain_id, revision_number, body_text,
@@ -414,12 +431,12 @@ strict TypeScript ([D3](#decisions-already-made-by-the-user-2026-11-23)). The re
 Library, plain `fetch` wrappers and CSS modules. The two React apps
 should make the same choices.
 
-Patterns shared with quit-habit's plan and the Angular app:
+Patterns shared with quit-habit's plan and the Angular apps:
 
 - One request helper adds `X-Domain: diary/cya` and turns RFC 7807
   `ProblemDetail` errors into messages.
 - `/config.json` is written at container start from `API_BASE_URL`,
-  like the Angular app's
+  like the IMDB Angular app's
   [runtime configuration](../../../frontend/imdb-ui-angular/docs/architecture.md#6-api-layer--runtime-configuration).
 - Username login through `/dev/users`; the user is kept in
   `localStorage`.
@@ -428,7 +445,12 @@ Patterns shared with quit-habit's plan and the Angular app:
 Every screen works at phone width. The diary logic (`diary-schema.ts`,
 status, tags, lessons and per-person counts) is plain TypeScript with no React or
 browser APIs, so a mobile client could reuse it
-([§4.10](#410-future-mobile-client)).
+([§4.10](#410-future-mobile-client)). The Angular diary already
+implements part of this contract the same way: `diary-schema.ts`
+(entries), `timeline.ts` (sorting, filters, badges) and `slug.ts`, in
+[`src/app/diary/`](../../../frontend/diary-cya-ui-angular/src/app/diary/).
+Copy them and their tests rather than rewriting them, so both apps read
+the same data the same way ([Q22](#q22)).
 
 Screens:
 
@@ -479,11 +501,18 @@ Docker Compose only in Phase 1 ([Q7](#q7)).
   LAN access. This closes the LAN to the API, Postgres and Grafana for
   the whole stack. Containers still reach each other on the compose
   network, so Prometheus scraping is unaffected.
-- **UI service.** A new `diary-ui` service on `DIARY_UI_PORT` (default
-  4300, [Q9](#q9)), added to `.env.example`, `docker-precheck.sh`'s port list
-  and printed URLs, and `docker-reload.sh`'s targets.
-  `APP_CORS_ALLOWED_ORIGINS` becomes a comma-separated list of both UI
-  origins; `SecurityConfig` already reads it as a `String[]`.
+- **UI service.** A new `diary-ui-react` service on
+  `DIARY_REACT_UI_PORT` (default 4300, [Q9](#q9)), added to
+  `.env.example`, `docker-precheck.sh`'s port list and printed URLs, and
+  `docker-reload.sh`'s targets (`diary-react`). The names differ from the
+  Angular diary's (`diary-ui-angular`, `DIARY_ANGULAR_UI_PORT`, 4301), so
+  both can run at once. `APP_CORS_ALLOWED_ORIGINS` is already a
+  comma-separated list; add this UI's origin to it.
+- **Non-root image.** Follow the Angular diary's
+  [Dockerfile](../../../frontend/diary-cya-ui-angular/Dockerfile):
+  `nginxinc/nginx-unprivileged` on Alpine, running as `nginx` on port
+  8080, app files owned by root, and only the folder for `/config.json`
+  writable. Don't copy the IMDB app's Dockerfile, which runs as root.
 - **Backups.** `scripts/db-backup.sh` runs `pg_dump -Fc` in the
   postgres container and writes `posts-db-<timestamp>.dump` to
   `BACKUP_DIR` (from `.env`; default `~/my-fun-projects-backups`,
@@ -707,32 +736,40 @@ already stores everything these views need.
 
 Phase 1, in order. Each task ships with its tests. Use the next free
 Flyway versions at implementation time: the quit-habit plan also claims
-`V19`, so whichever lands second renumbers ([Q11](#q11)).
+`V19`, so whichever lands second renumbers ([Q11](#q11)). The diary's
+`V19` is already applied, so the next free version is `V20`.
+
+T1–T9 are shared with the
+[Angular diary spec](../diary-cya-ui-angular/spec.md#6-implementation-tasks),
+which built T1, T8, T9 and the shared parts of T7 (`BIND_ADDRESS`,
+`BACKUP_DIR`, the CORS origin list) first. T1, T8 and T9 are ticked
+here. T7 stays open until this app adds its own parts: its service,
+port, CORS origin and precheck entry ([Q21](#q21)).
 
 **posts API**
 
-- [ ] T1 — `V<n>__seed_diary_cya_domain.sql`: domain `diary/cya`, categories `work`, `family`, `friends`, `other` — [R1](#2-requirements-traceability) — tests: Testcontainers migration test (rows exist, migration applies after `V18`)
+- [x] T1 — `V<n>__seed_diary_cya_domain.sql`: domain `diary/cya`, categories `work`, `family`, `friends`, `other` — [R1](#2-requirements-traceability) — tests: Testcontainers migration test (rows exist, migration applies after `V18`)
 - [ ] T2 — `PATCH /resources/{id}` (`displayName` only) — [R1](#2-requirements-traceability) — tests: renames; blank or over 512 chars is 400; another domain's resource is 404
-- [ ] T3 — `V<n>__create_post_revision_table.sql` (plus `post.revision`); `data` on `PostUpdateRequest`; revisions in `PostService.update`; `GET /posts/{id}/revisions`; `revision` on `PostResponse`; 32 KB `data` cap — [R2, N3](#2-requirements-traceability) — tests: PATCH with only `bodyText` keeps `data`; PATCH with `data` replaces it; `{}` clears it; a no-op PATCH records no revision; revision numbers increase by one; revisions of another domain's post are 404; `data` over 32 KB is 400 on create and PATCH; an Angular-style PATCH (`userId`, `bodyText`) still works
+- [ ] T3 — `V<n>__create_post_revision_table.sql` (plus `post.revision`); `data` on `PostUpdateRequest`; revisions in `PostService.update`; `GET /posts/{id}/revisions`; `revision` on `PostResponse`; 32 KB `data` cap — [R2, N3](#2-requirements-traceability) — tests: PATCH with only `bodyText` keeps `data`; PATCH with `data` replaces it; `{}` clears it; a no-op PATCH records no revision; revision numbers increase by one; revisions of another domain's post are 404; `data` over 32 KB is 400 on create and PATCH; an IMDB-app-style PATCH (`userId`, `bodyText`) still works
 - [ ] T4 — `V<n>__create_post_attachment_table.sql`; `PostAttachment` entity; repository with a metadata projection — [R5](#2-requirements-traceability) — tests: Testcontainers byte-for-byte round trip; listing doesn't load `content`
 - [ ] T5 — `AttachmentService`, `AttachmentController`, multipart limits, 413 mapping in `GlobalExceptionHandler` — [R5, N3](#2-requirements-traceability) — tests: PNG, JPEG and WebP accepted; SVG, GIF and a text file renamed `.png` are 415; over 10 MB is 413; an 11th file is 409; an empty file is 400; a non-author is 403; another domain's post or attachment is 404; stored SHA-256 matches; download headers (`Content-Type`, `nosniff`, `no-store`, disposition); deleted attachments and attachments of deleted posts drop out of listings
 - [ ] T6 — Docs: `backend/posts/docs/architecture.md` REST surface, `design-spec.md` tables and ER diagram, `SECURITY-CONSIDERATIONS.md` (upload review, LAN exposure) — [N4](#2-requirements-traceability)
 
 **Running it**
 
-- [ ] T7 — `docker-compose.yml` bind address on every published port; `.env.example` (`BIND_ADDRESS`, `DIARY_UI_PORT`, `BACKUP_DIR`); CORS origin list; `docker-precheck.sh` port list — [N1, N4](#2-requirements-traceability) — tests: `docker compose config` renders; precheck checks the new port; manual: the API and Postgres aren't reachable from another device
-- [ ] T8 — `scripts/db-backup.sh`, `scripts/db-restore.sh` — [N2](#2-requirements-traceability) — tests: `bash -n`; manual round trip: back up, wipe, restore, then compare entry `createdAt`, revisions and attachment hashes
-- [ ] T9 — `scripts/lib-db.sh` guard, called from `docker-shutdown.sh --all` and `docker-hard-clean.sh` — [N2](#2-requirements-traceability) — tests: `bash -n`; manual: with diary posts, a wipe backs up first; with Postgres down, it refuses without `--force`; with no diary posts, it behaves as today
+- [ ] T7 — `docker-compose.yml` bind address on every published port; `.env.example` (`BIND_ADDRESS`, `DIARY_REACT_UI_PORT`, `BACKUP_DIR`); CORS origin list; `docker-precheck.sh` port list — [N1, N4](#2-requirements-traceability) — tests: `docker compose config` renders; precheck checks the new port; manual: the API and Postgres aren't reachable from another device
+- [x] T8 — `scripts/db-backup.sh`, `scripts/db-restore.sh` — [N2](#2-requirements-traceability) — tests: `bash -n`; manual round trip: back up, wipe, restore, then compare entry `createdAt`, revisions and attachment hashes
+- [x] T9 — `scripts/lib-db.sh` guard, called from `docker-shutdown.sh --all` and `docker-hard-clean.sh` — [N2](#2-requirements-traceability) — tests: `bash -n`; manual: with diary posts, a wipe backs up first; with Postgres down, it refuses without `--force`; with no diary posts, it behaves as today
 
 **diary UI**
 
-- [ ] T10 — Scaffold `frontend/diary-cya-ui-react` (React, strict TS, and [Q10](#q10)'s defaults: Vite, React Router, Vitest, RTL); Dockerfile (Node build, then `nginx:alpine`, non-root); entrypoint writing `/config.json`; compose service `diary-ui` — [N4](#2-requirements-traceability) — tests: config loading; the app renders the login screen
+- [ ] T10 — Scaffold `frontend/diary-cya-ui-react` (React, strict TS, and [Q10](#q10)'s defaults: Vite, React Router, Vitest, RTL); Dockerfile (Node build, then nginx on Alpine, non-root, [§4.8](#48-running-it-safely-with-real-data)); entrypoint writing `/config.json`; compose service `diary-ui-react` — [N4](#2-requirements-traceability) — tests: config loading; the app renders the login screen
 - [ ] T11 — API layer: request helper, users, resources, posts, replies, revisions, attachments (fetch to blob URL) — [R1, R5](#2-requirements-traceability) — tests: `X-Domain` and `X-User-Id` sent; `ProblemDetail` mapped; paging loads every page; multipart body built; blob URLs revoked
-- [ ] T12 — `diary-schema.ts`, with the response kind, tag normalization, the starter tags and the reflection fields — [R1–R4, R7, R9](#2-requirements-traceability), [A1, A3](#81-suggestions) — tests: round trip; unknown `kind` ignored; missing optional fields; unknown `schemaVersion` handled; out-of-range severity rejected; an unknown `outcome` rejected; `nextTime` over 1,000 characters rejected; tags normalized ("Hard work!" becomes `hard-work`), deduplicated, and limited to 32 characters and 10 per response; each starter tag has its group; an added tag's group round-trips through `tagGroups`, which keeps only the response's added tags and normalizes group names like tags
+- [ ] T12 — `diary-schema.ts`, starting from the Angular diary's copy ([Q22](#q22)), with the response kind, tag normalization, the starter tags and the reflection fields — [R1–R4, R7, R9](#2-requirements-traceability), [A1, A3](#81-suggestions) — tests: round trip; unknown `kind` ignored; missing optional fields; unknown `schemaVersion` handled; out-of-range severity rejected; an unknown `outcome` rejected; `nextTime` over 1,000 characters rejected; tags normalized ("Hard work!" becomes `hard-work`), deduplicated, and limited to 32 characters and 10 per response; each starter tag has its group; an added tag's group round-trips through `tagGroups`, which keeps only the response's added tags and normalizes group names like tags
 - [ ] T13 — Login and Timeline (filters, search, badges) — [R1, R2, R7, R9](#2-requirements-traceability), [A2, A4](#81-suggestions) — tests: filters combine, including the response-tag and outcome filters; "logged N days later" appears only when the gap is a day or more; "needs details" badge; markup in an entry renders as text
 - [ ] T14 — Log and edit entry: quick capture, person picker with inline add, the optional first response, the Lessons panel, screenshots by picker, drag and drop and paste — [R1–R5, R7, R9](#2-requirements-traceability), [A1, A3–A6](#81-suggestions) — tests: saves with only the three required fields; a filled-in "My response" is saved as the first response; the Lessons panel shows the newest five outcomes and "next time" notes for the picked person (primary or involved), and nothing for a new person; paste adds a screenshot; a failed upload or response save offers a retry and keeps the entry; a slug conflict retries with a suffix
 - [ ] T15 — Entry detail (screenshots with hash, responses with tags, status, outcome and "next time", history) and People pages — [R5, R7, R9, N3](#2-requirements-traceability), [A5, A7](#81-suggestions) — tests: history lists earlier versions of entries and responses; status comes from the latest response that has one; adding an outcome to an existing response records a revision; a person's page counts outcomes and lists their lessons; the tag picker shows each group separately; adding a tag asks for its group, including a new one; a reused tag suggests the group it was last saved with; chips show their group's color, sign and name; a person's page includes entries where they're involved, a witness or the source, and counts my response tags
-- [ ] T16 — `scripts/quality/quality-gate.sh` component `diary-ui` (Vitest coverage as Cobertura) and `.github/workflows/quality.yml` (`npm ci` for the new app) — [N4](#2-requirements-traceability)
+- [ ] T16 — `scripts/quality/quality-gate.sh` component `diary-ui-react` (the repo's first React app, so a new `gate_react` with Vitest coverage as Cobertura) and its path in `touched_components` (`scripts/quality/lib-tools.sh`); `.github/workflows/quality.yml` (`npm ci` and tests for the new app, its lockfile in the npm cache paths); the lockfile in `scripts/quality/security-scan.sh`'s `MANIFESTS` list; `scripts/quality/mutation-report.sh` covers it with Stryker — [N4](#2-requirements-traceability)
 - [ ] T17 — Docs: app `README.md` with the "Using it for real" checklist ([A16](#81-suggestions)) and backup and restore steps; app `CLAUDE.md`; root `CLAUDE.md` component table and "What this is"; root `README.md`; `OVERALL-ARCHITECTURE.md`; a `.claude/rules/` file for rendering user content in the React apps — [N4](#2-requirements-traceability)
 
 **Phase 2** (after Phase 1 ships and [Q13](#q13)–[Q17](#q17) are answered; listed for sizing only)
@@ -770,11 +807,12 @@ screen at phone width.
 backup, restore and wipe-guard checks from [T8 and T9](#6-implementation-tasks), written up in the
 app README.
 
-**Regression:** the Angular app's create, edit and delete flows are
-unchanged (existing tests), and `k8s-verify-static.sh` still passes.
+**Regression:** the IMDB Angular app's create, edit and delete flows
+are unchanged (existing tests), the paused Angular diary's tests still
+pass, and `k8s-verify-static.sh` still passes.
 
 `scripts/quality/quality-gate.sh` enforces 85% coverage of changed lines in
-`posts` and `diary-ui`.
+`posts` and `diary-ui-react`.
 
 ## 8. Alternatives & Recommendations
 
@@ -889,6 +927,23 @@ only BLOCKING one. Write answers after **Answer:**.
 
   > **Answer:** keep default
 
+**Two diary UIs**
+
+- <a id="q21"></a>**Q21. Which diary UI first.** This spec and the
+  [Angular diary spec](../diary-cya-ui-angular/spec.md) describe the same
+  product ([D11](#decisions-already-made-by-the-user-2026-11-23)). Which
+  is built first and does the shared backend work?
+
+  > **Answer:** Angular first, including the backend work; React maybe later (2026-12-03, on the Angular spec).
+  >
+  > Follow-up (2026-12-08): React is now the main UI and is finished first, including the remaining `posts` work ([T2–T6](#6-implementation-tasks)). The Angular diary is paused at its plan Phase 4 (implemented, not verified).
+
+- <a id="q22"></a>**Q22. Keeping the two in step.** Both UIs read and
+  write the same entries, so their schema modules must agree. Copy the
+  module, or share one package? And which UI holds real entries?
+
+  > **Answer:** (2026-12-08) Copy the Angular diary's `src/app/diary/` modules and their tests into this app ([§4.7](#47-frontend)). If `schemaVersion` ever changes, change both apps in the same PR. This React app holds the real entries. None had been logged when this was decided.
+
 **Running it**
 
 - <a id="q5"></a>**Q5. Wipe guard.** Back up automatically before a wipe, and refuse
@@ -916,11 +971,13 @@ only BLOCKING one. Write answers after **Answer:**.
 
   > **Answer:** keep default
 
-- <a id="q9"></a>**Q9. UI port.** `DIARY_UI_PORT=4300`
+- <a id="q9"></a>**Q9. UI port.** `DIARY_REACT_UI_PORT=4300`
   ([§4.8](#48-running-it-safely-with-real-data))? quit-habit will need
   one too. Default: 4300.
 
   > **Answer:** keep default
+  >
+  > Follow-up (2026-12-08): the variable is `DIARY_REACT_UI_PORT` (was `DIARY_UI_PORT`) and the service `diary-ui-react`, so the names don't clash with the Angular diary's.
 
 - <a id="q10"></a>**Q10. Stack.** React and TypeScript are decided
   ([D3](#decisions-already-made-by-the-user-2026-11-23)). Are Vite,
@@ -933,6 +990,8 @@ only BLOCKING one. Write answers after **Answer:**.
   quit-habit picks if it answers first.
 
   > **Answer:** keep default
+  >
+  > Note (2026-12-08): quit-habit hasn't started, so these defaults stand, and this is the repo's first React app. Pin current stable versions at scaffold time.
 
 - <a id="q11"></a>**Q11. Order with quit-habit.** This app and
   [quit-habit](../quit-habit-ui-react/spec.md) both add a React app, a
