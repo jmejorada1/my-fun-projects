@@ -117,3 +117,8 @@ def test_leading_comma_and_lone_direction_are_ignored():
 def test_unknown_trailing_token_is_an_unknown_property():
     with pytest.raises(UnknownSortProperty):
         request(sort=["id,bogus"])
+
+
+@pytest.mark.parametrize("sort", [[",desc"], ["desc"], [" "], []])
+def test_default_sort_applies_when_the_sort_parameter_yields_no_orders(sort):
+    assert [o.property for o in request(sort=sort, default_sort=["id"]).orders] == ["id"]

@@ -72,3 +72,11 @@ One section per issue, numbered J1, J2, ...:
 - **Expected:** `404` for an unknown user, as for posts and replies. Flag ownership on removal depends on a real user (see the ownership caveat in `architecture.md` §5).
 - **Pinned by:** `test_flags.py::test_flag_user_id_is_not_checked_against_users`.
 - **Fix:** look the user up by domain in `PostFlagService.addOrUpdateFlag`.
+
+### J7. PATCH response carries the pre-edit `updatedAt`
+
+- **Request:** `PATCH /posts/{id}` with the author's `userId` and a new `bodyText`.
+- **Java does:** `200`, the body shows the new `bodyText` but `updatedAt` still has the value from before the edit. `@LastModifiedDate` fires when the transaction commits, after the response is mapped. A following `GET /posts/{id}` shows the new `updatedAt`.
+- **Expected:** the response's `updatedAt` is the time of the edit.
+- **Pinned by:** `test_posts.py::test_author_can_update_body` (the PATCH response equals the pre-edit value, a GET afterwards is later).
+- **Fix:** set `updatedAt` explicitly in `PostService.update`, or flush before mapping.

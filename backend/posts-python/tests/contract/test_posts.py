@@ -223,16 +223,21 @@ def test_user_posts_of_other_domain_user_is_404(client, user):
 
 
 def test_author_can_update_body(client, user, resource):
+    # J7: the PATCH response carries the pre-edit updatedAt, so the change is read back with a GET
     post = new_post(client, user, resource)["post"]
+    before = client.get(f"/posts/{post['id']}", headers=headers(BIGOTRY)).json()
     time.sleep(0.05)
 
     response = client.patch(
         f"/posts/{post['id']}", json={"userId": user["id"], "bodyText": "edited"}, headers=headers(BIGOTRY)
     )
+    after = client.get(f"/posts/{post['id']}", headers=headers(BIGOTRY)).json()
 
     assert response.status_code == 200
     assert response.json()["bodyText"] == "edited"
-    assert parse(response.json()["updatedAt"]) > parse(post["updatedAt"])
+    assert parse(response.json()["updatedAt"]) == parse(before["updatedAt"])
+    assert after["bodyText"] == "edited"
+    assert parse(after["updatedAt"]) > parse(before["updatedAt"])
 
 
 def test_other_user_cannot_update(client, user, resource):

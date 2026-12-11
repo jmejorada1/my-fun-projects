@@ -20,6 +20,7 @@ def create(client, domain=BIGOTRY, **fields):
     return client.post("/dev/users", json=body, headers=headers(domain))
 
 
+@pytest.mark.resources
 def test_create_returns_201(client):
     response = create(client)
 
@@ -27,6 +28,7 @@ def test_create_returns_201(client):
     assert response.json()["firstName"] is None
 
 
+@pytest.mark.resources
 def test_username_length_limit_is_64(client):
     assert create(client, username="u" * 64).status_code == 201
 
@@ -36,6 +38,7 @@ def test_username_length_limit_is_64(client):
     assert response.json()["errors"] == {"username": "size must be between 0 and 64"}
 
 
+@pytest.mark.resources
 def test_invalid_email_is_400(client):
     response = create(client, email="not-an-email")
 
@@ -43,6 +46,7 @@ def test_invalid_email_is_400(client):
     assert response.json()["errors"] == {"email": "must be a well-formed email address"}
 
 
+@pytest.mark.resources
 def test_duplicate_username_is_409(client):
     user = new_user(client)
 
@@ -51,12 +55,14 @@ def test_duplicate_username_is_409(client):
     assert_generic_conflict(response)
 
 
+@pytest.mark.resources
 def test_same_username_is_allowed_in_other_domain(client):
     user = new_user(client, BIGOTRY)
 
     assert create(client, STANDARD, username=user["username"]).status_code == 201
 
 
+@pytest.mark.resources
 def test_find_by_username_is_domain_scoped(client):
     user = new_user(client)
 
@@ -67,6 +73,7 @@ def test_find_by_username_is_domain_scoped(client):
     assert other.status_code == 404
 
 
+@pytest.mark.resources
 def test_get_and_list_are_domain_scoped(client):
     user = new_user(client)
 
@@ -76,6 +83,7 @@ def test_get_and_list_are_domain_scoped(client):
     assert user["id"] not in [u["id"] for u in client.get("/dev/users", headers=headers(STANDARD)).json()]
 
 
+@pytest.mark.resources
 def test_delete_user_without_posts_is_204(client):
     user = new_user(client)
 
@@ -93,6 +101,7 @@ def test_delete_user_with_posts_is_409(client):
     assert client.get(f"/dev/users/{user['id']}", headers=headers(BIGOTRY)).status_code == 200
 
 
+@pytest.mark.resources
 def test_delete_user_of_other_domain_is_404(client):
     user = new_user(client, BIGOTRY)
 
@@ -100,6 +109,7 @@ def test_delete_user_of_other_domain_is_404(client):
     assert client.get(f"/dev/users/{user['id']}", headers=headers(BIGOTRY)).status_code == 200
 
 
+@pytest.mark.resources
 def test_unknown_json_fields_are_ignored(client):
     response = create(client, bogus="ignored", id=999999)
 

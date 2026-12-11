@@ -20,7 +20,7 @@ from app.db import create_session_factory
 from app.errors import UnexpectedErrorMiddleware, register_error_handlers
 from app.management import create_management
 from app.metrics import MetricsMiddleware
-from app.routers import domains, post_types, resource_categories
+from app.routers import domains, post_types, rankings, resource_categories, resources, users
 
 CORS_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
 API_PORT = 8080
@@ -96,8 +96,10 @@ def create_api(settings: Settings, session_factory: sessionmaker[Session]) -> Fa
         )
 
     register_error_handlers(app)
-    for module in (domains, resource_categories, post_types):
+    for module in (domains, resource_categories, post_types, resources, rankings):
         app.include_router(module.router)
+    if not settings.prod:
+        app.include_router(users.router)
     app.add_middleware(MetricsMiddleware)
     app.add_middleware(UnexpectedErrorMiddleware)
     app.add_middleware(

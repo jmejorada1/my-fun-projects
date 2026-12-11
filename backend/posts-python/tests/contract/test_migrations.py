@@ -29,6 +29,7 @@ def file_versions() -> list[str]:
     return sorted(versions, key=int)
 
 
+@pytest.mark.resources
 def test_cli_history_matches_files(postgres, backend):
     rows = [row.split("|") for row in history_rows(postgres) if row.split("|")[0]]
 
@@ -36,6 +37,7 @@ def test_cli_history_matches_files(postgres, backend):
     assert all(row[2] == "t" for row in rows)
 
 
+@pytest.mark.resources
 def test_java_first_then_cli_validates(backend_image):
     if backend_name() != "java":
         pytest.skip("Java-first migration order only applies to the Java backend")

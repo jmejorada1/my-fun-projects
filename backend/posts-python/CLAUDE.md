@@ -32,7 +32,8 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 ## Code style
 
 PEP 8 with type hints on function signatures. Handlers are plain `def`
-(sync SQLAlchemy runs in FastAPI's thread pool). Routers call
-repositories directly until a real business rule needs a service layer.
+(sync SQLAlchemy runs in FastAPI's thread pool). Lookup routers call
+repositories directly; routes with rules (resources, users, rankings) go
+through `app/services/`.
 Config comes only from the `SPRING_*` and `APP_CORS_*` variables compose
 already sets for Java; see `app/config.py`.

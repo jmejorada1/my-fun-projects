@@ -15,7 +15,7 @@ def create_session_factory(settings: Settings) -> sessionmaker[Session]:
         pool_size=POOL_SIZE,
         max_overflow=0,
         pool_pre_ping=True,
-        connect_args={"options": "-c search_path=posts"},
+        connect_args={"options": "-c search_path=posts -c timezone=UTC"},
     )
     return sessionmaker(engine, expire_on_commit=False)
 

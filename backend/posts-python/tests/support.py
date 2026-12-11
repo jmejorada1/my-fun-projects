@@ -54,3 +54,11 @@ def make_client(session_factory=None, configure=None) -> TestClient:
 
 def row(**fields) -> SimpleNamespace:
     return SimpleNamespace(**fields)
+
+
+def fake_domain(monkeypatch, name="imdb/bigotry", domain_id=1) -> None:
+    from app.domain import clear_domain_cache
+    from app.repositories import lookups
+
+    clear_domain_cache()
+    monkeypatch.setattr(lookups, "find_domain_by_name", lambda s, n: row(id=domain_id, name=name) if n == name else None)

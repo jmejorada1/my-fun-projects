@@ -23,6 +23,7 @@ def create(client, domain=BIGOTRY, **fields):
     return client.post("/resources", json=body, headers=headers(domain))
 
 
+@pytest.mark.resources
 def test_create_returns_201_with_zero_counts(client):
     response = create(client)
 
@@ -33,6 +34,7 @@ def test_create_returns_201_with_zero_counts(client):
     assert body["category"]["name"] == "movie"
 
 
+@pytest.mark.resources
 def test_name_length_limit_is_32(client):
     assert create(client, name="n" * 32).status_code == 201
 
@@ -42,6 +44,7 @@ def test_name_length_limit_is_32(client):
     assert too_long.json()["errors"] == {"name": "size must be between 0 and 32"}
 
 
+@pytest.mark.resources
 def test_blank_display_name_is_400(client):
     response = create(client, displayName=" ")
 
@@ -49,6 +52,7 @@ def test_blank_display_name_is_400(client):
     assert response.json()["errors"] == {"displayName": "must not be blank"}
 
 
+@pytest.mark.resources
 def test_display_name_length_limit_is_512(client):
     assert create(client, displayName="d" * 512).status_code == 201
     too_long = create(client, displayName="d" * 513)
@@ -57,6 +61,7 @@ def test_display_name_length_limit_is_512(client):
     assert too_long.json()["errors"] == {"displayName": "size must be between 0 and 512"}
 
 
+@pytest.mark.resources
 def test_missing_category_is_400(client):
     response = client.post("/resources", json={"name": unique(), "displayName": "x"}, headers=headers(BIGOTRY))
 
@@ -64,6 +69,7 @@ def test_missing_category_is_400(client):
     assert response.json()["errors"] == {"categoryId": "must not be null"}
 
 
+@pytest.mark.resources
 def test_category_from_other_domain_is_404(client):
     other = category_id(client, STANDARD)
 
@@ -74,6 +80,7 @@ def test_category_from_other_domain_is_404(client):
     assert name not in [r["name"] for r in found["content"]]
 
 
+@pytest.mark.resources
 def test_duplicate_name_in_same_domain_is_409(client):
     first = new_resource(client)
 
@@ -83,6 +90,7 @@ def test_duplicate_name_in_same_domain_is_409(client):
     assert response.json()["detail"] == "The request conflicts with an existing resource or constraint"
 
 
+@pytest.mark.resources
 def test_search_is_case_insensitive_partial_match_on_display_name(client):
     token = unique("zq")
     resource = new_resource(client, displayName=f"The {token}-abc story")
@@ -92,6 +100,7 @@ def test_search_is_case_insensitive_partial_match_on_display_name(client):
     assert [r["id"] for r in found] == [resource["id"]]
 
 
+@pytest.mark.resources
 def test_search_does_not_match_the_name(client):
     token = unique("nm")
     new_resource(client, name=token, displayName="Unrelated title")
@@ -101,6 +110,7 @@ def test_search_does_not_match_the_name(client):
     assert found["content"] == []
 
 
+@pytest.mark.resources
 def test_search_percent_is_a_literal(client):
     token = unique("pc")
     literal = new_resource(client, displayName=f"{token} 50% off")
@@ -111,6 +121,7 @@ def test_search_percent_is_a_literal(client):
     assert [r["id"] for r in found] == [literal["id"]]
 
 
+@pytest.mark.resources
 def test_search_underscore_is_a_literal(client):
     token = unique("us")
     literal = new_resource(client, displayName=f"{token}a_b")
@@ -121,6 +132,7 @@ def test_search_underscore_is_a_literal(client):
     assert [r["id"] for r in found] == [literal["id"]]
 
 
+@pytest.mark.resources
 def test_category_filter_returns_only_that_category(client):
     short = new_resource(client, categoryId=category_id(client, BIGOTRY, "short"))
     new_resource(client)
@@ -152,6 +164,7 @@ def test_counts_include_replies_and_skip_deleted_posts(client):
     assert summary["sexism"]["flagCount"] == 1
 
 
+@pytest.mark.resources
 def test_delete_hides_the_resource(client):
     resource = new_resource(client)
 
@@ -161,6 +174,7 @@ def test_delete_hides_the_resource(client):
     assert listed["content"] == []
 
 
+@pytest.mark.resources
 def test_resource_of_other_domain_is_404_for_get_and_delete(client):
     resource = new_resource(client, BIGOTRY)
 
@@ -169,6 +183,7 @@ def test_resource_of_other_domain_is_404_for_get_and_delete(client):
     assert client.get(f"/resources/{resource['id']}", headers=headers(BIGOTRY)).status_code == 200
 
 
+@pytest.mark.resources
 def test_list_is_scoped_to_the_domain(client):
     resource = new_resource(client, BIGOTRY)
 

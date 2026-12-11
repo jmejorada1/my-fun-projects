@@ -17,6 +17,7 @@ def flagged_resource(client, user, type_id, score, domain=STANDARD):
     return resource
 
 
+@pytest.mark.resources
 def test_every_post_type_appears_once(client):
     body = client.get("/rankings", headers=headers(STANDARD)).json()
     names = [entry["postType"]["name"] for entry in body]
@@ -25,6 +26,7 @@ def test_every_post_type_appears_once(client):
     assert sorted(names) == sorted(expected)
 
 
+@pytest.mark.resources
 def test_post_type_without_flags_has_empty_resources(client):
     assert rankings(client)["it-was-okay"] == []
 

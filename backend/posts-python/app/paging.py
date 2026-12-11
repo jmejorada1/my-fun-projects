@@ -43,8 +43,8 @@ class PageRequest:
         allowed: Mapping[str, Any],
         default_sort: Sequence[str] = (),
     ) -> "PageRequest":
-        specs = [spec for spec in sort if spec.strip()] or list(default_sort)
-        return cls(_page_number(page), _page_size(size), tuple(order for spec in specs for order in _sort_orders(spec, allowed)))
+        orders = _parse_orders(sort, allowed) or _parse_orders(default_sort, allowed)
+        return cls(_page_number(page), _page_size(size), orders)
 
 
 def _page_number(raw: str | None) -> int:
@@ -65,6 +65,10 @@ def _to_int(raw: str | None) -> int | None:
         return int(raw) if raw is not None else None
     except ValueError:
         return None
+
+
+def _parse_orders(specs: Sequence[str], allowed: Mapping[str, Any]) -> tuple[SortOrder, ...]:
+    return tuple(order for spec in specs if spec.strip() for order in _sort_orders(spec, allowed))
 
 
 def _sort_orders(spec: str, allowed: Mapping[str, Any]) -> list[SortOrder]:

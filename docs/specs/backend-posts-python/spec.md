@@ -183,33 +183,33 @@ app/
 
 ## 6. Implementation Tasks
 
-- [ ] <a id="t13"></a>**T13** — `models.py` (Resource, AppUser, Post and
+- [x] <a id="t13"></a>**T13** — `models.py` (Resource, AppUser, Post and
   PostFlag read mappings), `repositories/resources.py`,
   `repositories/users.py`: the queries in §4.1, including the batch
   `post_count` and `flag_summary` queries and the escaped search.
   — satisfies [R1](implementation-plan.md#r1)
   — tests (integration, posts and flags seeded with SQL):
   `test_resource_repository.py`, `test_user_repository.py` (§7).
-- [ ] <a id="t14"></a>**T14** — `services/resources.py`,
+- [x] <a id="t14"></a>**T14** — `services/resources.py`,
   `schemas/resources.py`, `routers/resources.py`: the four `/resources`
   routes with paging.
   — satisfies [R1](implementation-plan.md#r1), [R2](implementation-plan.md#r2)
   — tests (unit, `TestClient` with fakes): `test_resources_api.py`;
   (integration): one end-to-end route test against Postgres.
-- [ ] <a id="t15"></a>**T15** — `Email` validator,
+- [x] <a id="t15"></a>**T15** — `Email` validator,
   `services/users.py`, `schemas/users.py`, `routers/users.py`
   (`/dev/users`, off under `prod`).
   — satisfies [R1](implementation-plan.md#r1), [R2](implementation-plan.md#r2)
   — tests (unit): `test_users_api.py`, `test_email_validator.py`.
-- [ ] <a id="t16"></a>**T16** — `repositories/rankings.py`,
+- [x] <a id="t16"></a>**T16** — `repositories/rankings.py`,
   `services/rankings.py`, `schemas/rankings.py`, `routers/rankings.py`.
   — satisfies [R1](implementation-plan.md#r1), [R2](implementation-plan.md#r2)
   — tests (integration, seeded): `test_rankings_repository.py`; (unit):
   `test_rankings_api.py`.
-- [ ] <a id="t17"></a>**T17** — The Phase 2 follow-ups in §4.3.
+- [x] <a id="t17"></a>**T17** — The Phase 2 follow-ups in §4.3.
   — satisfies [R2](implementation-plan.md#r2)
   — tests: the unit cases named in §4.3.
-- [ ] <a id="t18"></a>**T18** — Contract suite maintenance (§4.4): the
+- [x] <a id="t18"></a>**T18** — Contract suite maintenance (§4.4): the
   J7 fix, the `resources` marker, then the runs below.
   — satisfies [R2](implementation-plan.md#r2)
   — tests: `./scripts/posts-contract-test.sh python -m "lookups or resources"`

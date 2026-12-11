@@ -352,7 +352,7 @@ as the default backend, and keeps the stack working.
 |---|---|---|---|---|
 | [1. Contract test suite, against Java](#phase-1-contract-test-suite-against-java) | The black-box suite that defines "same behavior" | [T1–T3](#t1) | — | **Done** (2026-12-10) |
 | [2. Scaffold, lookups and the Compose switch](#phase-2-scaffold-lookups-and-the-compose-switch) | App skeleton, errors, paging, management server, `/domains`, `/resource-categories`, `/post-types`, the override file | [T4–T12](#t4) | Read-only lookups | **Done** (2026-12-10); live `.env` switch check pending (you) |
-| [3. Resources, users and rankings](#phase-3-resources-users-and-rankings) | `/resources`, `/dev/users`, `/rankings` | [T13–T18](#t13) | Browsing | **In progress**: [spec.md](spec.md) |
+| [3. Resources, users and rankings](#phase-3-resources-users-and-rankings) | `/resources`, `/dev/users`, `/rankings` | [T13–T18](#t13) | Browsing | **Done** (2026-12-11): [spec.md](spec.md) and reviews still in the spec folder; archive before Phase 4 |
 | [4. Posts and flags, feature complete](#phase-4-posts-and-flags-feature-complete) | Every post and flag endpoint, the full contract run | [T19–T21](#t19) | **Yes, fully** | Not started |
 
 ### Running each phase with /feature-pipeline

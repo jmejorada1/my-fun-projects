@@ -101,6 +101,13 @@ def test_id_outside_the_long_range_is_400_like_java(client):
     assert response.json()["detail"] == "Failed to convert 'id' with value: '9223372036854775808'"
 
 
+def test_id_below_the_long_range_is_400_like_java(client):
+    response = client.get("/domains/-9223372036854775809")
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Failed to convert 'id' with value: '-9223372036854775809'"
+
+
 def test_trailing_slash_is_404_not_a_redirect(client):
     response = client.get("/domains/", follow_redirects=False)
 
@@ -197,6 +204,8 @@ def test_every_response_carries_javas_default_security_headers(client):
         assert response.headers["x-frame-options"] == "DENY"
         assert response.headers["cache-control"] == "no-cache, no-store, max-age=0, must-revalidate"
         assert response.headers["x-xss-protection"] == "0"
+        assert response.headers["pragma"] == "no-cache"
+        assert response.headers["expires"] == "0"
 
 
 def test_swagger_ui_loads_a_pinned_version(client):

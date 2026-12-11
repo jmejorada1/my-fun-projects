@@ -81,6 +81,7 @@ def test_validation_error_has_detail_and_field_errors(client):
     assert body["errors"] == {"bodyText": "must not be blank"}
 
 
+@pytest.mark.resources
 def test_conflict_body_is_generic(client):
     resource = new_resource(client)
     duplicate = {"name": resource["name"], "displayName": "again", "categoryId": resource["category"]["id"]}
@@ -91,6 +92,7 @@ def test_conflict_body_is_generic(client):
     assert not LEAKY.search(str(body))
 
 
+@pytest.mark.resources
 def test_server_error_body_is_generic(client):
     # J1: an unknown sort property is a 500
     body = assert_problem(client.get("/resources?sort=nonexistentField", headers=headers(BIGOTRY)), 500)
@@ -180,6 +182,7 @@ def test_non_numeric_user_header_is_400(client):
     assert body["detail"] == "Failed to convert 'X-User-Id' with value: 'abc'"
 
 
+@pytest.mark.resources
 def test_malformed_json_is_400(client):
     response = client.post(
         "/dev/users", content="{bad", headers={**headers(BIGOTRY), "Content-Type": "application/json"}
@@ -188,10 +191,12 @@ def test_malformed_json_is_400(client):
     assert assert_problem(response, 400)["detail"] == "Failed to read request"
 
 
+@pytest.mark.resources
 def test_missing_body_is_400(client):
     assert assert_problem(client.post("/dev/users", headers=headers(BIGOTRY)), 400)["detail"] == "Failed to read request"
 
 
+@pytest.mark.resources
 def test_non_json_content_type_is_415(client):
     response = client.post("/dev/users", content="x", headers={**headers(BIGOTRY), "Content-Type": "text/plain"})
 
@@ -210,6 +215,7 @@ def test_score_is_coerced_by_jackson(client, score, stored):
     assert created["flag"]["score"] == stored
 
 
+@pytest.mark.resources
 def test_same_resource_name_is_allowed_in_the_other_domain(client):
     first = new_resource(client, BIGOTRY)
     category = client.get("/resource-categories", headers=headers(STANDARD)).json()[0]["id"]

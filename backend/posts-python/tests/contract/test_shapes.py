@@ -194,6 +194,7 @@ def test_problem_409_shape(client, scenario):
     assert_shape("problem-409", client.post("/resources", json=body, headers=headers(BIGOTRY)).json())
 
 
+@pytest.mark.resources
 def test_user_shape(client):
     name = unique()
     created = client.post("/dev/users", json={"username": name, "email": f"{name}@example.com"},
