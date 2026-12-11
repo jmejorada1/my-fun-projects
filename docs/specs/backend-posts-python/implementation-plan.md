@@ -8,7 +8,7 @@ Everything for this feature lives in this folder:
 |---|---|
 | [backend-posts-python.txt](backend-posts-python.txt) | The original requirement, and the file `/feature-pipeline` takes as input |
 | `implementation-plan.md` | This file: the design, the phases, and **every open question** ([§9](#9-open-questions)) |
-| [spec.md](spec.md) | The spec for the **current phase** only, which is what the pipeline implements. Now: Phase 1 |
+| [spec.md](spec.md) | The spec for the **current phase** only, which is what the pipeline implements. Now: Phase 2 |
 | [java-api-issues.md](java-api-issues.md) | Java API behavior that looks wrong, found by the contract suite, to fix in Java later ([Q4](#q4)). Stays here across phases |
 | `phases/p<N>-<name>/` | A finished phase's spec and pipeline reports, moved here once it merges ([§6](#running-each-phase-with-feature-pipeline)) |
 
@@ -351,7 +351,7 @@ as the default backend, and keeps the stack working.
 | Phase | Adds | Tasks | Python usable? | Status |
 |---|---|---|---|---|
 | [1. Contract test suite, against Java](#phase-1-contract-test-suite-against-java) | The black-box suite that defines "same behavior" | [T1–T3](#t1) | — | **Done** (2026-12-10) |
-| [2. Scaffold, lookups and the Compose switch](#phase-2-scaffold-lookups-and-the-compose-switch) | App skeleton, errors, paging, management server, `/domains`, `/resource-categories`, `/post-types`, the override file | [T4–T12](#t4) | Read-only lookups | Spec drafted: [phases/p2-scaffold/spec.md](phases/p2-scaffold/spec.md) |
+| [2. Scaffold, lookups and the Compose switch](#phase-2-scaffold-lookups-and-the-compose-switch) | App skeleton, errors, paging, management server, `/domains`, `/resource-categories`, `/post-types`, the override file | [T4–T12](#t4) | Read-only lookups | **In progress**: [spec.md](spec.md) |
 | [3. Resources, users and rankings](#phase-3-resources-users-and-rankings) | `/resources`, `/dev/users`, `/rankings` | [T13–T14](#t13) | Browsing | Not started |
 | [4. Posts and flags, feature complete](#phase-4-posts-and-flags-feature-complete) | Every post and flag endpoint, the full contract run | [T15–T17](#t15) | **Yes, fully** | Not started |
 
@@ -407,7 +407,7 @@ must be reset between phases, or the next run picks up the old ones:
 
 **Goal:** an executable definition of the API contract that passes
 against the Java backend, before any Python exists. A test that fails
-against Java is a wrong test. The detail is in [spec.md](spec.md).
+against Java is a wrong test. The detail is in the archived [Phase 1 spec](phases/p1-contract/spec.md).
 
 - <a id="t1"></a>**T1** — The harness in
   `backend/posts-python/tests/contract/`: pytest with httpx. Session
@@ -433,8 +433,7 @@ every endpoint in [§7](#7-test-plan).
 
 ### Phase 2: Scaffold, lookups and the Compose switch
 
-The detail is in the [Phase 2 spec](phases/p2-scaffold/spec.md)
-(drafted ahead; it becomes `spec.md` when Phase 1 merges).
+The detail is in the [Phase 2 spec](spec.md).
 
 - <a id="t4"></a>**T4** — `config.py`: the environment contract
   ([§4.5](#45-choosing-the-backend)), JDBC URL parsing, the same
@@ -515,7 +514,7 @@ backends, and the README drops the "incomplete" note.
 ## 7. Test Plan
 
 **Contract suite** (Testcontainers, needs Docker; runs against both
-backends). The full case list is in [spec.md §7](spec.md#7-test-plan).
+backends). The full case list is in [Phase 1 spec §7](phases/p1-contract/spec.md#7-test-plan).
 In short:
 
 - `X-Domain` missing, blank or unknown; the endpoints that don't need
@@ -640,7 +639,7 @@ spec to match.
 - <a id="q4"></a>**Q4. Java behavior that looks like a bug.** Affects:
   [Phase 1](#phase-1-contract-test-suite-against-java) and every later
   phase. The suite records cases nobody has defined
-  ([spec.md §4.4](spec.md#44-observed-java-behavior)), such as an
+  ([spec.md §4.4](phases/p1-contract/spec.md#44-observed-java-behavior)), such as an
   invalid `sort` property, which may give a 500. If Java does something
   wrong, should Python copy it, or should it be fixed in both? Default:
   the tests assert what Java does, Python copies it, and each such case

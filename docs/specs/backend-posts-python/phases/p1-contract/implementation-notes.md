@@ -26,18 +26,18 @@
 
 | Case | Status and body |
 |---|---|
-| `sort=nonexistentField` | 500 problem, "An unexpected error occurred" ([J1](java-api-issues.md)) |
+| `sort=nonexistentField` | 500 problem, "An unexpected error occurred" ([J1](../../java-api-issues.md)) |
 | `size=0`, `size=-1` | 200, falls back to `size` 20 |
 | `page=-1`, `page=abc` | 200, falls back to `number` 0 |
-| Simple request, `Origin: http://evil.example` | 403 `text/plain` "Invalid CORS request", no CORS header ([J3](java-api-issues.md)) |
+| Simple request, `Origin: http://evil.example` | 403 `text/plain` "Invalid CORS request", no CORS header ([J3](../../java-api-issues.md)) |
 | Preflight from the disallowed origin | 403, same body |
-| `GET /domains/` | 404 problem, "No static resource domains." ([J2](java-api-issues.md)) |
+| `GET /domains/` | 404 problem, "No static resource domains." ([J2](../../java-api-issues.md)) |
 | `DELETE /domains` | 405 problem, "Method 'DELETE' is not supported.", `Allow: GET` |
 | `/posts/abc` | 400 problem, "Failed to convert 'postId' with value: 'abc'" |
 | `X-User-Id: abc` | 400 problem, "Failed to convert 'X-User-Id' with value: 'abc'" |
 | Malformed JSON, or no body | 400 problem, "Failed to read request" |
 | Body with `Content-Type: text/plain` | 415 problem |
-| `score: 5.5`, `"5"`, `3.0` | 201, stored as 5, 5, 3 ([J4](java-api-issues.md)) |
+| `score: 5.5`, `"5"`, `3.0` | 201, stored as 5, 5, 3 ([J4](../../java-api-issues.md)) |
 | Same resource `name` in the other domain | 201 (uniqueness is per domain) |
 | Same username in the other domain | 201 |
 | Resource `search` | Matches `displayName` only, not `name`, case-insensitively, with `%` and `_` escaped |

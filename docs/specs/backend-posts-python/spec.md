@@ -1,22 +1,52 @@
-# Python posts backend, Phase 1: contract test suite
+# Python posts backend, Phase 2: scaffold, lookups and the Compose switch
 
-**Source:** [backend-posts-python.txt](backend-posts-python.txt), Phase 1 of the [plan](implementation-plan.md#phase-1-contract-test-suite-against-java)  ·  **Date:** 2026-12-10  ·  **Status:** Approved
+**Source:** [backend-posts-python.txt](backend-posts-python.txt), Phase 2 of the [plan](implementation-plan.md#phase-2-scaffold-lookups-and-the-compose-switch)  ·  **Date:** 2026-12-10  ·  **Status:** Approved (2026-12-10, the user's go-ahead for Phases 2–4)
 
-The shared design is in the plan. This spec covers only what this phase builds.
+The shared design is in the plan. This spec covers only what this phase
+builds.
+
+### Recorded Java behavior this phase must match
+
+From Phase 1's contract suite (archived [notes](phases/p1-contract/implementation-notes.md#observed-java-behavior)
+and `backend/posts-python/tests/contract/fixtures/`). **Where this spec
+and a contract test disagree, the test wins.**
+
+- **Problem bodies** carry `title` (the HTTP reason phrase), `status`,
+  `detail` and `instance` (the request path), as
+  `application/problem+json`. **No `type` field**, except validation
+  errors, which add `"type": "about:blank"` and `errors`.
+- Missing or empty `X-Domain` → 400, `detail` "Required header
+  'X-Domain' is not present."
+- Unmatched route, including a trailing slash → 404 problem. `/domains/`
+  gives "No static resource domains." ([J2](java-api-issues.md)). Copy
+  that format: "No static resource " + the path without its leading
+  slash, then ".".
+- Wrong method → 405 problem, "Method 'DELETE' is not supported.", with
+  an `Allow` header.
+- Unsupported body content type → 415 problem. Malformed or missing
+  JSON body → 400 "Failed to read request". A path or header value of
+  the wrong type → 400 "Failed to convert '<name>' with value: '<value>'".
+- Paging: `size=0` or `-1` → 20; `page=-1` or `abc` → 0; an unknown
+  `sort` property → 500 "An unexpected error occurred"
+  ([J1](java-api-issues.md)).
+- CORS from a disallowed origin, on both simple and preflight requests
+  → 403 `text/plain` "Invalid CORS request", with no CORS headers
+  ([J3](java-api-issues.md)). Starlette's `CORSMiddleware` doesn't do
+  this, so a small middleware in front of it does (§4.6).
+- The exact Hibernate validation messages are pinned in the contract
+  tests (Phase 1's TG13). The table in §4.4 must produce those strings.
 
 ## 1. Summary
 
-A black-box HTTP test suite for the posts API, in
-`backend/posts-python/tests/contract/`. It starts a throwaway Postgres,
-runs the Java project's Flyway migrations with the Flyway CLI, starts a
-backend image, and checks the API's behavior: routes, status codes,
-JSON shapes, errors, paging, domain scoping and CORS. In this phase it
-must pass against the Spring Boot backend. Later phases run it against
-the Python backend to prove the frontends can't tell the two apart.
+The first runnable Python backend: the FastAPI app with everything every
+endpoint shares (config, database sessions, `X-Domain` resolution,
+`ProblemDetail` errors, paging, CORS, the management server and
+metrics), plus the read-only lookup endpoints `/domains`,
+`/resource-categories` and `/post-types`. It adds the Dockerfile, the
+`COMPOSE_FILE` switch, and the quality tooling for `posts-python`.
 
-No backend code changes. A test that fails against Java is a wrong
-test, unless it exposes a Java bug, which goes to
-[Q4](implementation-plan.md#q4).
+Python can run in the stack after this phase, but only the lookups
+work. The README says so until Phase 4.
 
 ## 2. Requirements Traceability
 
@@ -24,19 +54,22 @@ The requirement IDs are the plan's.
 
 | ID | Requirement (paraphrased) | Covered by |
 |---|---|---|
-| [R2](implementation-plan.md#r2) | No frontend changes: an executable definition of the contract the frontends depend on | [T1](#t1), [T2](#t2), [T3](#t3) |
-| [R4](implementation-plan.md#r4) | Either backend can be deployed: the Flyway CLI and the Java app's Flyway share one schema history | [T1](#t1) (migration compatibility test) |
+| [R1](implementation-plan.md#r1) | A Python posts backend with FastAPI | [T4](#t4)–[T8](#t8) |
+| [R2](implementation-plan.md#r2) | No frontend changes: same JSON, errors and CORS | [T5](#t5), [T6](#t6), [T8](#t8), [T12](#t12) |
+| [R3](implementation-plan.md#r3) | Same ports as Java | [T9](#t9), [T10](#t10) |
+| [R4](implementation-plan.md#r4) | Either backend under Compose | [T10](#t10) |
+| [R5](implementation-plan.md#r5) | Minimal changes elsewhere | [T10](#t10), [T11](#t11) |
 
 ## 3. Out of Scope
 
-- Any Python backend code, Dockerfile or compose change (Phases 2–4).
-- The `posts-python` quality-gate component. This phase adds only test
-  code, which the coverage gate doesn't measure
-  ([T6](implementation-plan.md#t6) adds it).
-- Running the suite in CI. It runs locally and in the feature
-  pipeline only ([Q2](implementation-plan.md#q2)).
-- The `diary/cya` domain. The suite uses only `imdb/bigotry` and
-  `imdb/standard`, which the migrations seed.
+- Every endpoint except the six lookups. `/resources`, `/dev/users` and
+  `/rankings` are Phase 3; posts and flags are Phase 4.
+- ORM models other than `Domain`, `ResourceCategory` and `PostType`.
+- CI changes ([Q2](implementation-plan.md#q2),
+  [Q6](implementation-plan.md#q6)).
+- Grafana changes ([Q3](implementation-plan.md#q3)).
+- Mutation testing for `posts-python`. `mutation-report.sh` only knows
+  PIT and Stryker, and the loaders aren't covered either.
 
 ## 4. Design
 
@@ -44,349 +77,440 @@ The requirement IDs are the plan's.
 
 ```
 backend/posts-python/
-├── README.md                 — what this directory is (work in progress), how to run the suite
-├── requirements-dev.txt      — pinned: pytest, httpx, testcontainers
-├── pytest.ini                — testpaths = tests, markers: contract
-└── tests/contract/
-    ├── conftest.py           — containers, client, helpers
-    ├── shapes.py             — JSON shape comparison and record mode
-    ├── fixtures/             — shapes recorded from the Java backend (*.json)
-    ├── test_migrations.py
-    ├── test_errors.py        — X-Domain, ProblemDetail, routing, CORS
-    ├── test_lookups.py       — /domains, /resource-categories, /post-types
-    ├── test_resources.py
-    ├── test_users.py         — /dev/users
-    ├── test_posts.py
-    ├── test_flags.py
-    ├── test_rankings.py
-    ├── test_paging.py
-    └── test_shapes.py
-scripts/posts-contract-test.sh
+├── Dockerfile, .dockerignore
+├── requirements.txt          — pinned: fastapi, uvicorn, sqlalchemy, psycopg[binary], prometheus-client
+├── requirements-dev.txt      — gains `-r requirements.txt` and pytest-cov
+├── pytest.ini                — markers: contract, integration, lookups
+├── CLAUDE.md                 — new
+├── README.md                 — gains "Running it" and the switch
+├── app/
+│   ├── __init__.py
+│   ├── main.py, config.py, db.py, domain.py, errors.py, paging.py
+│   ├── models.py, management.py
+│   ├── schemas/{__init__,common,lookups}.py
+│   ├── repositories/{__init__,lookups}.py
+│   └── routers/{__init__,domains,resource_categories,post_types}.py
+└── tests/
+    ├── unit/                 — no Docker
+    ├── integration/          — Testcontainers Postgres, marker `integration`
+    └── contract/             — Phase 1's suite; gains the `lookups` marker
+docker-compose.posts-python.yml
 ```
 
-### 4.2 Harness (`conftest.py`)
+There's no `services/` package yet. The lookups have no business rules
+beyond domain scoping, so the routers call the repositories directly.
+Services arrive with Phase 3's first real rule, following the root
+`CLAUDE.md`'s KISS rule.
 
-Session-scoped, in this order:
+### 4.2 Config (`config.py`)
 
-1. A Testcontainers `Network`.
-2. `postgres:16-alpine` with network alias `postgres`,
-   `POSTGRES_DB=posts-db`, `POSTGRES_USER=postgres`, and a password
-   generated per run with `secrets.token_hex`. Never a hardcoded
-   password.
-3. `flyway/flyway:12.4.0-alpine` (the version `backend/posts` resolves,
-   checked with `./mvnw dependency:list`). It mounts
-   `backend/posts/src/main/resources/db/migration` read-only at
-   `/flyway/sql`, with the arguments from the plan's
-   [§4.5](implementation-plan.md#45-choosing-the-backend):
-   `-url=jdbc:postgresql://postgres:5432/posts-db -user=postgres
-   -schemas=posts -defaultSchema=posts -createSchemas=true
-   -locations=filesystem:/flyway/sql migrate`, with the password from
-   `FLYWAY_PASSWORD`. The fixture waits for it to exit and fails the
-   session on a nonzero exit code, showing its logs.
-4. The backend image named by the `CONTRACT_IMAGE` environment variable
-   (required; the session fails with a clear message without it). Env:
-   `SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/posts-db`,
-   `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`,
-   `APP_CORS_ALLOWED_ORIGINS=http://localhost:4200`. Ports 8080 and
-   8081 are mapped to free host ports. The fixture waits up to 180 s
-   for `GET :8081/actuator/health/readiness` to return 200, and on
-   timeout prints the container logs. Java runs its own Flyway on top
-   of the CLI's history, so a clean start also proves the
-   CLI-then-Java direction.
-5. An `httpx.Client` on the API's base URL, plus helpers:
-   - `headers(domain)` returns `{"X-Domain": domain}`.
-   - `new_user(domain)` creates a user through `POST /dev/users`.
-   - `new_resource(domain)` creates a resource through
-     `POST /resources` in the domain's `movie` category.
-   - `new_post(...)` creates a post.
+`load_settings(environ)` returns a frozen dataclass. It is called once at
+startup, and any error stops the app with a message naming the variable.
 
-   Names are unique per call (`ct-` plus 12 hex characters), so tests
-   are independent and can run in any order. `resource.name` has a
-   limit of 32 characters.
-
-`CONTRACT_BACKEND` (`java` or `python`) is only read by tests that
-apply to one backend.
-
-### 4.3 Shape fixtures (`shapes.py`, `fixtures/`)
-
-`assert_shape(name, body)` compares a response body with
-`fixtures/<name>.json`. It checks the same keys at every level and the
-same JSON type for each value (object, array, string, number, boolean,
-null), using an array's first element as its element shape. Values
-aren't compared. Behavior tests check the values that matter.
-
-With `CONTRACT_RECORD=1` and `CONTRACT_BACKEND=java`, it writes the
-fixture instead of comparing. Fixtures are only ever recorded from
-Java. Record mode with `CONTRACT_BACKEND=python` fails.
-
-These are the fixtures to record:
-
-| Name | Request |
+| Variable | Rule |
 |---|---|
-| `page-resources` | `GET /resources?size=1` with at least one resource |
-| `page-posts` | `GET /resources/{id}/posts` with one flagged post that has a reply |
-| `post-create` | `POST /posts` with a flag |
-| `post-single` | `GET /posts/{id}` |
-| `resource-single` | `GET /resources/{id}` |
-| `rankings` | `GET /rankings` with one flag |
-| `problem-404` | `GET /posts/999999999` |
-| `problem-400-validation` | `POST /posts` with blank `bodyText` |
-| `problem-400-header` | `GET /post-types` without `X-Domain` |
-| `problem-403` | `PATCH /posts/{id}` by another user |
-| `problem-409` | a duplicate `POST /resources` |
-| `user` | `POST /dev/users` |
+| `SPRING_DATASOURCE_URL` | Default `jdbc:postgresql://localhost:5432/posts-db` (Java's `application.yml` default). Must match `jdbc:postgresql://<host>[:<port>]/<db>`; port defaults to 5432. Query parameters are rejected, not ignored. |
+| `SPRING_DATASOURCE_USERNAME` | Default `postgres`. |
+| `SPRING_DATASOURCE_PASSWORD` | Default `P@55w0rd`, the same as Java's `application.yml` ([Q7](implementation-plan.md#q7)). The one literal carries a `# nosemgrep` comment that names Q7, if Semgrep flags it. |
+| `APP_CORS_ALLOWED_ORIGINS` | Default `http://localhost:4200`. Split on commas, trimmed, empty entries dropped. |
+| `SPRING_PROFILES_ACTIVE` | Split on commas. The `prod` token (exact match, so `production` doesn't count) turns `/dev/users` off in Phase 3. Stored now so Phase 3 only reads it. |
 
-### 4.4 Observed Java behavior
+The SQLAlchemy URL is built with `sqlalchemy.URL.create("postgresql+psycopg",
+...)`, never by string formatting, so a password containing `@`, `:` or
+`/` works. The default compose password, `P@55w0rd`, contains `@`.
 
-Some cases aren't documented anywhere, so the test asserts what Java
-actually does, and the Python backend will copy it
-([Q4](implementation-plan.md#q4)). For each one, the implementer:
+### 4.3 Database (`db.py`, `models.py`, `repositories/`)
 
-- records the observed status and body in `implementation-notes.md`
-  under "Observed Java behavior";
-- if it looks wrong (a 500 for bad input, a misleading message, a
-  status that doesn't fit), adds an entry to
-  [java-api-issues.md](java-api-issues.md) in the format that file
-  describes, and a one-line comment in the test pointing to the entry.
-  The Java code isn't changed.
+- One engine: `pool_size=10`, `max_overflow=0` (HikariCP's default
+  maximum), `pool_pre_ping=True`, and
+  `connect_args={"options": "-c search_path=posts"}`. The search path
+  matches Java's `hikari.schema: posts`, so the native SQL copied in
+  later phases runs unchanged.
+- `MetaData(schema="posts")` for the ORM models.
+- `get_session()`: a FastAPI dependency yielding one `Session` per
+  request. It commits after the handler returns and rolls back on any
+  exception, so no partial write ever commits. The integration test in
+  [T6](#t6) proves it.
+- Models, read-only in this phase. Columns are from V1, V7, V8 and V9:
+  - `Domain`: `id`, `name`, `display_name`.
+  - `ResourceCategory`: `id`, `name`, `display_name`, `domain_id`.
+  - `PostType`: `id`, `name`, `domain_id`.
 
-The cases:
+  `data` and the timestamps aren't mapped until a phase needs them.
+- `repositories/lookups.py`: `list_domains`, `get_domain`,
+  `find_domain_by_name`, and `list_*`/`get_*` for categories and post
+  types. Every category and post-type query filters on `domain_id`.
+  Lists are ordered by `id`. Java's `findAll` has no `ORDER BY`, so its
+  order is whatever Postgres returns. `id` order is deterministic and is
+  what Java returns in practice on these small tables.
 
-- `sort=nonexistentField` on a paged endpoint.
-- `size=0`, `size=-1`, `page=-1`.
-- A simple (non-preflight) request whose `Origin` isn't allowed. Spring
-  may answer 403, whereas Starlette's middleware would answer 200
-  without the header.
-- `GET /domains/` (trailing slash).
-- `DELETE /domains` (method not allowed).
-- `/posts/abc` (path type mismatch) and `X-User-Id: abc`.
-- A malformed JSON body.
-- `score: 5.5` and `score: "5"` (Jackson's coercion rules).
+### 4.4 Errors (`errors.py`)
 
-### 4.5 Runner (`scripts/posts-contract-test.sh`)
+Exceptions mirror Java's: `NotFoundException` (with `.of(entity, id)`
+giving `"<Entity> <id> not found"`), `ForbiddenOperationException` and
+`InvalidRequestException`.
 
-```
-./scripts/posts-contract-test.sh [java|python] [pytest args...]   # default java
-```
+Every error response is `application/problem+json`, built by one
+`problem(status, detail, request)` helper: `title`, `status`, `detail`,
+`instance`, and no `type` except on validation errors:
 
-The script:
+| Cause | Status | `detail` |
+|---|---|---|
+| `NotFoundException` | 404 | Its message |
+| `ForbiddenOperationException` | 403 | Its message |
+| `InvalidRequestException` | 400 | Its message |
+| Missing or blank required header | 400 | "Required header '<name>' is not present." |
+| `RequestValidationError` (body, path, query, header) | 400 | "Validation failed for one or more fields", plus `errors` |
+| Malformed or missing JSON body | 400 | "Failed to read request" |
+| Wrong type in a path or header value | 400 | "Failed to convert '<name>' with value: '<value>'" |
+| Unsupported content type | 415 | As the contract tests pin |
+| `sqlalchemy.exc.IntegrityError` | 409 | "The request conflicts with an existing resource or constraint" |
+| Unmatched route / wrong method | 404 / 405 | "No static resource <path>." / "Method '<M>' is not supported." plus `Allow` |
+| Anything else | 500 | "An unexpected error occurred" |
 
-1. Checks that `docker info` works. If it doesn't, it says so and exits
-   1. It never starts Docker itself.
-2. Builds the image from `backend/posts` or `backend/posts-python` as
-   `posts-contract-<backend>:local`. For `python` before Phase 2, it
-   exits 1 with "backend/posts-python has no Dockerfile yet".
-3. Creates `backend/posts-python/.venv` from `requirements-dev.txt` if
-   it's missing or the file changed, as `quality-gate.sh` does for the
-   loaders.
-4. Runs `pytest -m contract tests/contract` with `CONTRACT_BACKEND` and
-   `CONTRACT_IMAGE` set, passing the extra args through.
+FastAPI's 422 never reaches a client.
 
-The script follows the existing scripts' conventions: `set -euo
-pipefail`, run from the repo root, and the refuse-to-be-sourced guard
-from `docker-wait-for-posts.sh`.
+The `errors` map is field → message, keyed by the camelCase field name.
+The first error per field wins, as in Java's `(a, b) -> a`. Pydantic
+error types map to Hibernate Validator's default messages:
 
-### 4.6 Tooling
+| Pydantic error | Message |
+|---|---|
+| `missing`, or `None` for a required field | `must not be null` |
+| blank string (the `NotBlank` validator in `schemas/common.py`) | `must not be blank` |
+| `greater_than_equal` | `must be greater than or equal to {ge}` |
+| `less_than_equal` | `must be less than or equal to {le}` |
+| `string_too_long` | `size must be between 0 and {max_length}` |
+| email | `must be a well-formed email address` |
+| anything else | `invalid` (Java's fallback) |
 
-- `security-scan.sh`: add `backend/posts-python/requirements-dev.txt`
-  to `MANIFESTS`, so osv-scanner checks the new dependencies.
-- `.gitignore`: `backend/posts-python/.venv/` and `.pytest_cache/`, if
-  the existing patterns don't already cover them.
+Logging matches Java: 4xx at debug without a stack trace, 409 at
+warning, and 500 at error with the stack trace. The 500 body never
+carries exception text.
+
+### 4.5 Paging (`paging.py`)
+
+Built now and unit-tested, used from Phase 3:
+
+- `PageRequest.from_query(page, size, sort, allowed, default_sort)`.
+  `size` absent → 20; above 100 → 100. `sort` is repeatable as
+  `prop[,asc|desc]`, and `prop` must be a key of `allowed` (camelCase
+  property → column). `size` 0 or negative → 20; `page` negative or
+  not a number → 0; an unknown `sort` property raises an unexpected
+  error, which becomes the generic 500 ([J1](java-api-issues.md)).
+- `page_json(items, total, request)` returns Spring's full `Page` JSON:
+  every key and nesting level in the `page-resources` fixture
+  (`content`, `pageable`, `sort`, `totalElements`, `totalPages`,
+  `number`, `size`, `numberOfElements`, `first`, `last`, `empty`).
+
+### 4.6 The API app (`main.py`, `domain.py`, `routers/`)
+
+- `create_api(settings, session_factory)` builds the FastAPI app with
+  `redirect_slashes=False`, `docs_url="/swagger-ui.html"`,
+  `openapi_url="/v3/api-docs"` and `redoc_url=None`. It also registers
+  the error handlers, the metrics middleware, and `CORSMiddleware`
+  (`allow_origins` from config, methods GET, POST, PUT, PATCH, DELETE
+  and OPTIONS, `allow_headers=["*"]`, no credentials). In front of
+  it, a small middleware answers any request whose `Origin` isn't
+  allowed with 403 `text/plain` "Invalid CORS request", as Java does
+  ([J3](java-api-issues.md)).
+- `current_domain`: a dependency that reads `X-Domain`. Missing or blank
+  → the 400 above. Unknown → `NotFoundException("Domain '<name>' not
+  found")`. Found names are cached in a module-level dict as
+  `DomainRef(id, name)`; unknown names are never cached (Java's
+  `CacheConfig`). Tests can reset the cache.
+- Routers, one per Java controller:
+
+  | Route | Domain header | Response |
+  |---|---|---|
+  | `GET /domains` | No | `[{id, name, displayName}]` |
+  | `GET /domains/{id}` | No | One, or 404 `"Domain <id> not found"` |
+  | `GET /resource-categories` | Yes | `[{id, name, displayName}]` for the domain |
+  | `GET /resource-categories/{id}` | Yes | One, or 404 `"ResourceCategory <id> not found"`, including for another domain's id |
+  | `GET /post-types` | Yes | `[{id, name}]` for the domain |
+  | `GET /post-types/{id}` | Yes | One, or 404 `"PostType <id> not found"` |
+
+- Response models live in `schemas/` with camelCase aliases
+  (`alias_generator=to_camel`, `populate_by_name=True`), and responses
+  serialize by alias.
+
+### 4.7 Management server and metrics (`management.py`, `main.py`)
+
+- `create_management(session_factory)` is a separate Starlette app:
+  - `GET /actuator/health` → `{"status":"UP"}`.
+  - `GET /actuator/health/liveness` → 200 `{"status":"UP"}`.
+  - `GET /actuator/health/readiness` → 200 after `SELECT 1` succeeds,
+    otherwise 503 `{"status":"DOWN"}`.
+  - `GET /actuator/info` → `{"build": {"name": "posts-python",
+    "version": <APP_VERSION>, "time": <BUILD_TIME>}}`, read from files
+    the Dockerfile writes. Outside Docker the values are `"unknown"`.
+  - `GET /actuator/prometheus` → `prometheus_client.generate_latest()`
+    with its content type. Anything else → 404.
+- The metrics middleware on the API app records
+  `http_server_requests_seconds` (a `Histogram`; `_created` series
+  turned off) with labels:
+  - `application="posts"`;
+  - `method`;
+  - `uri`: the matched route's template (`/domains/{id}`), or `UNKNOWN`
+    when no route matched;
+  - `status`;
+  - `outcome`: `INFORMATIONAL`, `SUCCESS`, `REDIRECTION`,
+    `CLIENT_ERROR`, `SERVER_ERROR` or `UNKNOWN`, by status class;
+  - `exception`: `none`, or the exception's class name.
+
+  Buckets are 0.05, 0.1, 0.2, 0.4, 0.8, 1, 2 and 5 seconds, Java's SLO
+  list.
+- `main()` loads the settings, builds both apps, and runs two
+  `uvicorn.Server`s in one event loop: the API on `0.0.0.0:8080` and
+  management on `0.0.0.0:8081`. One worker. SIGTERM stops both servers
+  and the process exits 0 within 10 s, which `docker compose stop` relies
+  on.
+
+### 4.8 Docker image and the Compose switch
+
+- `Dockerfile`: `python:3.14-slim`; `PYTHONDONTWRITEBYTECODE=1`,
+  `PYTHONUNBUFFERED=1`. Layers in this order: the requirements copy and
+  `pip install --no-cache-dir`, then the `app/` copy. A `RUN` after the
+  `app/` copy writes `BUILD_TIME` and `APP_VERSION` (`0.1.0`), so the
+  time refreshes whenever the code changes. User and group `posts` with
+  UID and GID 1001. `EXPOSE 8080 8081`. `CMD ["python", "-m",
+  "app.main"]`. `.dockerignore` excludes `tests/`, `.venv/`,
+  `__pycache__/`, `.pytest_cache/` and `coverage.xml`.
+- `docker-compose.posts-python.yml`, as in the plan's
+  [§4.5](implementation-plan.md#45-choosing-the-backend), plus
+  `image: posts-python:local` on `posts`. Compose names the image after
+  the service by default, so without its own name the Python build would
+  overwrite the Java image. Switching back would then need a full Maven
+  rebuild.
+- `.env.example`: a commented `COMPOSE_FILE=...` line, explaining that
+  it switches `posts` to Python, that Python is incomplete until Phase 4,
+  and to run `./scripts/db-backup.sh` first.
+- The docker scripts need no changes. `docker-reload.sh backend` runs
+  `docker compose build posts` and `up -d posts`, which follow
+  `COMPOSE_FILE`. `up` starts `posts-migrate` first because of
+  `depends_on`. [T10](#t10)'s manual checks confirm this.
+
+### 4.9 Quality tooling
+
+- `scripts/quality/lib-tools.sh` `touched_components`: add
+  `^backend/posts-python/` → `posts-python`, except when `CI=true`
+  ([Q6](implementation-plan.md#q6)). The existing
+  `^backend/posts/` pattern doesn't match `posts-python/` (the slash).
+- `scripts/quality/quality-gate.sh`: add a `posts-python` argument and
+  `gate_posts-python`. It uses `backend/posts-python/.venv`, created or
+  refreshed from `requirements-dev.txt` the same way
+  `posts-contract-test.sh` does, so both share one venv. It runs
+  `pytest -q -m "not contract" --cov=app --cov-report=xml:coverage.xml`.
+  With `--unit-only` the selection is `-m "not contract and not
+  integration"`. Then `diff_gate posts-python
+  backend/posts-python/coverage.xml`. It's added to the `--help`
+  component list.
+- `security-scan.sh` `MANIFESTS`: add `backend/posts-python/requirements.txt`.
+- `.claude/rules/posts-python-query-safety.md`, with `paths:
+  backend/posts-python/app/**`. It is the Python version of
+  `posts-query-safety.md`: validate at the boundary with Pydantic, bind
+  every parameter, scope every query to the request's domain with a
+  404 across domains, and sort only by allow-listed columns.
+- `.gitignore`: `coverage.xml` and `.coverage` under
+  `backend/posts-python/`, if not already covered.
 
 ## 5. Security Considerations
 
-- **Never the real database.** The suite only talks to containers it
-  starts itself. It doesn't read `.env`, `API_PORT` or any host port of
-  the running stack, so it can't write test data into the diary's real
-  data.
-- **No secrets in the repo.** The Postgres password is generated per
-  run.
-- **Read-only mounts.** The migration directory is mounted `:ro`. The
-  suite must never write there (see `.claude/rules/flyway-migrations.md`).
-- **Domain scoping is a security property.** The cross-domain tests in
-  §7 are what will catch an IDOR in the Python backend. They cover
-  every aggregate, for reads and writes.
-- **Dependencies** are pinned to exact versions and scanned ([T3](#t3)).
+- **Domain scoping:** category and post-type lookups filter on
+  `domain_id`. Another domain's id gives 404, not the row
+  ([T7](#t7), and Phase 1's contract tests).
+- **Injection:** only SQLAlchemy expressions; no `text()` in this phase.
+  The sort allow-list keeps request text out of `ORDER BY`.
+- **Default password:** `P@55w0rd` is a built-in default, the same
+  local-dev password Java's `application.yml` already ships
+  ([Q7](implementation-plan.md#q7), SECURITY-CONSIDERATIONS item
+  3). Compose and the contract suite always override it. The URL is
+  built with `URL.create`. Settings are never logged, so no URL with a password
+  ends up in the logs.
+- **Error leakage:** 409 and 500 bodies are generic. FastAPI debug is
+  off. The OpenAPI docs are public, as Java's are.
+- **Management port:** 8081 is never published by compose (the base
+  file maps only 8080). It exposes only health, info and prometheus.
+- **CORS:** explicit origins, no credentials, nothing wildcarded but
+  headers, as in Java.
+- **Container:** non-root UID 1001, no compilers, no dev dependencies.
+- **Real data:** this phase only reads. The README's switch steps still
+  start with `./scripts/db-backup.sh`.
 
 ## 6. Implementation Tasks
 
-- [x] <a id="t1"></a>**T1** — `backend/posts-python/requirements-dev.txt`,
-  `pytest.ini`, `tests/contract/conftest.py`, `test_migrations.py`.
-  The harness from §4.2, and the migration compatibility test: with
-  `CONTRACT_BACKEND=java` only, on its own fresh Postgres, start Java
-  first, then run the Flyway CLI `validate` and `migrate` → both exit
-  0, and `flyway_schema_history` has the same rows as before. On the
-  main session database, every history row has `success = true` and
-  the versions match the `V*.sql` files.
-  — satisfies [R2](implementation-plan.md#r2), [R4](implementation-plan.md#r4)
-  — tests: `test_migrations.py::test_cli_history_matches_files`,
-  `::test_java_first_then_cli_validates`, plus the session start
-  itself.
-- [x] <a id="t2"></a>**T2** — `tests/contract/shapes.py`, `fixtures/`,
-  and the `test_*.py` files in §4.1. Every case in §7, the shape
-  fixtures recorded from Java (§4.3), and the observed behavior from
-  §4.4 written in `implementation-notes.md`, with the cases that look
-  wrong added to `docs/specs/backend-posts-python/java-api-issues.md`.
+- [ ] <a id="t4"></a>**T4** — `requirements.txt`,
+  `requirements-dev.txt`, `pytest.ini`, `app/config.py`.
+  — satisfies [R1](implementation-plan.md#r1)
+  — tests (unit): `test_config.py`: the cases in §7 "Config".
+- [ ] <a id="t5"></a>**T5** — `app/errors.py`, `app/schemas/common.py`,
+  `app/paging.py`.
   — satisfies [R2](implementation-plan.md#r2)
-  — tests: the cases themselves, plus unit tests of `assert_shape`
-  (missing key, extra key, type change, null vs value, empty array →
-  each a clear failure message).
-- [x] <a id="t3"></a>**T3** — `scripts/posts-contract-test.sh`,
-  `MANIFESTS` in `security-scan.sh`, `.gitignore`,
-  `backend/posts-python/README.md`. The README says this directory will
-  hold the Python backend, links the plan, and explains how to run and
-  re-record the suite.
+  — tests (unit): `test_errors.py`, `test_validation_messages.py`,
+  `test_paging.py` (§7).
+- [ ] <a id="t6"></a>**T6** — `app/db.py`, `app/models.py`.
+  — satisfies [R1](implementation-plan.md#r1)
+  — tests (integration): `test_session.py`. A handler that writes and
+  then raises leaves no row; a handler that returns commits; the search
+  path resolves unqualified table names.
+- [ ] <a id="t7"></a>**T7** — `app/domain.py`,
+  `app/repositories/lookups.py`, `app/schemas/lookups.py`, the three
+  routers.
+  — satisfies [R1](implementation-plan.md#r1), [R2](implementation-plan.md#r2)
+  — tests (unit): `test_domain_dependency.py`; (integration):
+  `test_lookup_repositories.py`, both domains plus the cross-domain case.
+- [ ] <a id="t8"></a>**T8** — `app/main.py` (`create_api`, CORS,
+  `redirect_slashes`, the docs paths, wiring the error handlers).
+  — satisfies [R1](implementation-plan.md#r1), [R2](implementation-plan.md#r2)
+  — tests (unit, `TestClient` with fake repositories):
+  `test_api_app.py`. The lookup routes' JSON, 404 bodies and CORS
+  headers; `/domains/` → 404; `/swagger-ui.html` and `/v3/api-docs` →
+  200.
+- [ ] <a id="t9"></a>**T9** — `app/management.py`, the metrics
+  middleware, `main()` running both servers, `Dockerfile`,
+  `.dockerignore`.
+  — satisfies [R3](implementation-plan.md#r3)
+  — tests (unit): `test_management.py`, `test_metrics.py`,
+  `test_main.py` (§7); the image runs as UID 1001 (`docker run --rm
+  posts-python:local id -u` → `1001`, checked in the contract fixture or
+  by hand and noted).
+- [ ] <a id="t10"></a>**T10** — `docker-compose.posts-python.yml`,
+  `.env.example`, README "Running with Docker → Choosing the posts
+  backend", and `backend/posts-python/README.md`.
+  — satisfies [R3](implementation-plan.md#r3), [R4](implementation-plan.md#r4), [R5](implementation-plan.md#r5)
+  — tests: `docker compose -f docker-compose.yml -f
+  docker-compose.posts-python.yml config` renders; the manual checks
+  below.
+- [ ] <a id="t11"></a>**T11** — Quality tooling (§4.9),
+  `backend/posts-python/CLAUDE.md`, the root `CLAUDE.md` component table
+  and docker-reload line, README Architecture row, and a
+  `MONITORING-ARCHITECTURE.md` note that the JVM and HikariCP panels are
+  empty under Python ([Q3](implementation-plan.md#q3)).
+  — satisfies [R5](implementation-plan.md#r5)
+  — tests: `bash -n` on the changed scripts; `quality-gate.sh
+  posts-python` passes; `CI=true` makes `touched_components` leave
+  `posts-python` out (a check in the shell, noted).
+- [ ] <a id="t12"></a>**T12** — Contract: add the `lookups` marker to
+  `tests/contract/test_lookups.py` (module-level `pytestmark`) and to
+  the `test_errors.py` tests that call only lookup routes. Then run
+  `./scripts/posts-contract-test.sh python -m lookups` and
+  `./scripts/posts-contract-test.sh java -m lookups`.
   — satisfies [R2](implementation-plan.md#r2)
-  — tests: `./scripts/posts-contract-test.sh java` passes;
-  `./scripts/posts-contract-test.sh python` exits 1 with the "no
-  Dockerfile yet" message; `bash -n` on the script.
+  — tests: both runs pass.
 
-**Done when:** `./scripts/posts-contract-test.sh java` passes from a
-clean checkout (after the first Java image build, which takes a few
-minutes), `security-scan.sh` is clean, and `quality-gate.sh` reports
-nothing to gate.
+**Manual checks** (after `./scripts/db-backup.sh`):
+
+1. Add the `COMPOSE_FILE` line to `.env`, then run
+   `./scripts/docker-reload.sh backend`. `posts-migrate` exits 0, and
+   `docker compose ps` shows `posts` up.
+2. `curl -s localhost:$API_PORT/domains` lists the domains, and
+   `curl -s -H 'X-Domain: imdb/bigotry' localhost:$API_PORT/post-types`
+   lists the post types.
+3. Prometheus (`localhost:9090/targets`) shows `posts` up. The Grafana
+   HTTP panels show traffic after a few requests.
+4. Remove the line and run `./scripts/docker-reload.sh backend`. Java
+   starts without a Maven rebuild, on the same data.
+
+**Done when:** `quality-gate.sh` passes for `posts-python` at 85%, the
+`lookups` contract runs pass on both backends, `security-scan.sh` is
+clean, and the manual checks pass.
 
 ## 7. Test Plan
 
-All of these need Docker. Each is one or more pytest functions marked
-`contract`.
+**Config** (unit)
 
-**Headers and errors** (`test_errors.py`)
+- `jdbc:postgresql://postgres:5432/posts-db` → host `postgres`, port
+  5432, database `posts-db`. Without a port → 5432.
+- `jdbc:postgresql://h/db?ssl=true` → startup error naming
+  `SPRING_DATASOURCE_URL`. `postgres://h/db` (no `jdbc:`) → error.
+  `jdbc:postgresql://h:notaport/db` → error.
+- `SPRING_DATASOURCE_PASSWORD` unset → `P@55w0rd`. Set to `P@55w0rd:/x` → the
+  built URL connects with exactly that password (render with
+  `hide_password=False` in the test and compare).
+- `APP_CORS_ALLOWED_ORIGINS=" a , ,b "` → `["a", "b"]`. Unset →
+  `["http://localhost:4200"]`.
+- `SPRING_PROFILES_ACTIVE`: `dev,prod` → prod. `production` → not prod.
+  Unset → not prod.
 
-- `GET /post-types` without `X-Domain` → 400 problem. With
-  `X-Domain: "  "` → 400. With `X-Domain: nope` → 404 problem whose
-  `detail` names the domain.
-- `GET /domains` and `GET /domains/{id}` without `X-Domain` → 200.
-- Every error response has content type `application/problem+json` and
-  `type`, `title`, `status`, `detail`; `instance` if Java sends it
-  (shape fixtures).
-- 409 and 500 bodies never contain SQL, table or constraint names.
-- `DELETE /posts/{id}` without `X-User-Id` → 400.
-- An allowed `Origin: http://localhost:4200` →
-  `Access-Control-Allow-Origin: http://localhost:4200`. A preflight
-  `OPTIONS /posts` with that origin and
-  `Access-Control-Request-Headers: X-Domain,X-User-Id,Content-Type` →
-  allowed. The same preflight from `http://evil.example` → no
-  `Access-Control-Allow-Origin`.
-- The §4.4 cases, as observed.
+**Errors and validation** (unit)
 
-**Lookups** (`test_lookups.py`)
+- Each exception and its status, content type
+  `application/problem+json`, and keys equal to the
+  `problem-404`/`problem-403`/`problem-409` fixture shapes (reusing
+  Phase 1's `shapes.assert_shape`).
+- A route raising `RuntimeError("secret")` → 500 whose body doesn't
+  contain `secret`.
+- `IntegrityError` → 409 with the generic text.
+- Validation: a model with `NotBlank` text, `ge=0, le=5` and
+  `max_length=32`:
+  - `"   "` → `must not be blank`;
+  - `-1` → `must be greater than or equal to 0`;
+  - `6` → `must be less than or equal to 5`;
+  - 33 characters → `size must be between 0 and 32`;
+  - a missing field → `must not be null`;
+  - two errors on one field → only the first;
+  - the status is 400, never 422, and the shape matches
+    `problem-400-validation`.
 
-- `GET /domains` includes `imdb/bigotry` and `imdb/standard`.
-  `GET /domains/999999999` → 404.
-- `GET /resource-categories` in each domain → 10 categories, each with
-  the `id` belonging to that domain. A category id from `imdb/bigotry`,
-  fetched with `X-Domain: imdb/standard` → 404.
-- `GET /post-types` in `imdb/bigotry` includes `racism`, `sexism` and
-  `lgbtq-phobic`. The same cross-domain 404 applies.
+**Paging** (unit)
 
-**Resources** (`test_resources.py`)
+- No params → page 0, size 20. `size=100` → 100. `size=101` → 100.
+  The Phase 1 edge cases → as recorded.
+- `sort=id` → ascending id. `sort=id,desc` → descending.
+  `sort=id&sort=name,desc` → both, in order. An unknown property → as
+  recorded.
+- `page_json` for an empty page and for a two-item page both match the
+  `page-resources` shape, and `first`, `last`, `totalPages` and
+  `numberOfElements` are right for page 0 of 1, page 1 of 3, and an
+  empty result.
 
-- Create → 201 with `postCount` 0 and an empty `flagSummary`.
-- `name` of 32 characters → 201; 33 → 400 with `errors.name`. Blank
-  `displayName` → 400. `displayName` of 512 characters → 201; 513 →
-  400. Missing `categoryId` → 400.
-- `categoryId` from the other domain → 404. A duplicate `name` in the
-  same domain → 409 with the generic text. The same `name` in the other
-  domain → whatever Java does (record it in §4.4's notes).
-- `GET /resources?search=` is case-insensitive and matches part of the
-  name. `search=50%` matches only a resource whose `displayName`
-  contains the literal `50%`, and `search=a_b` only a literal `a_b`.
-- `categoryId` filter: only that category's resources.
-- After a post, a reply and two flags, `postCount` and `flagSummary`
-  count the reply too, and a soft-deleted post isn't counted.
-- `DELETE /resources/{id}` → 204. Then `GET` → 404, and it's gone from
-  the list. From the other domain → 404.
+**Domain dependency** (unit, fake repository)
 
-**Users** (`test_users.py`)
+- No header, or `"  "` → 400. `nope` → 404 with
+  `Domain 'nope' not found`.
+- The same unknown name twice → the repository is queried twice. The
+  same known name twice → queried once.
 
-- Create → 201. `username` of 64 characters → 201; 65 → 400. `email`
-  `not-an-email` → 400. A duplicate username → 409.
-- `GET /dev/users/by-username/{name}` finds it, and → 404 from the other
-  domain. `DELETE` a user with no posts → 204; a user with posts → 409.
+**Lookups** (unit and integration)
 
-**Posts** (`test_posts.py`)
+- Each list is scoped to its domain: 10 categories in each IMDB domain,
+  with no id overlap. `imdb/bigotry` post types include `racism`,
+  `sexism` and `lgbtq-phobic`.
+- A category or post type id from the other domain → 404 with the Java
+  message. `GET /domains/999999999` → 404.
 
-- `POST /posts` without a flag → 201 with `flag: null`. With
-  `postTypeId` and `score` → 201 with the flag. With only one of them →
-  400. `score` 0 and 5 → 201; -1 and 6 → 400 with `errors.score`.
-  Blank `bodyText` → 400 with `errors.bodyText`. Unknown `username` →
-  404. A `postTypeId` from the other domain → 404, and no post is
-  created (the transaction rolls back: the resource's `postCount` is
-  unchanged).
-- With `parentPostId`: the reply takes the parent's `resourceId`, even
-  when the body sends another one.
-- `POST /resources/{id}/posts` and `POST /posts/{id}/replies` → 201.
-  A `userId` from the other domain → 404.
-- `GET /posts/{id}` → `flags`, `replyCount` and `resourceDisplayName`
-  as Java returns them for a single post (shape fixture).
-- `GET /resources/{id}/posts` lists only top-level posts, each with its
-  `flags`, `replyCount` (direct, active replies) and
-  `resourceDisplayName`.
-- `GET /posts/{id}/replies` lists direct replies only, not
-  grandchildren.
-- `GET /users/{id}/posts` includes replies, newest first.
-- `PATCH` by the author → 200 with the new `bodyText` and a later
-  `updatedAt`. By another user → 403. Blank `bodyText` → 400.
-- `DELETE` by the author on a post with replies two levels deep → 204.
-  Then the post, child and grandchild each → 404, and the parent's
-  lists and counts drop them. By another user → 403. Twice → 404.
-- Every timestamp matches
-  `^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?Z$`.
-- Cross-domain: get, reply, PATCH, DELETE and list replies on a post
-  from the other domain → 404.
+**Management and metrics** (unit)
 
-**Flags** (`test_flags.py`)
+- Liveness → 200. Readiness → 200 with a working session factory, 503
+  with one that raises.
+- `/actuator/prometheus` after `GET /domains/1` contains
+  `http_server_requests_seconds_count{` with `uri="/domains/{id}"`,
+  `status="200"`, `outcome="SUCCESS"`, `exception="none"` and
+  `application="posts"`.
+- `GET /nope` → `uri="UNKNOWN"`, `outcome="CLIENT_ERROR"`. A 500 →
+  `outcome="SERVER_ERROR"` and `exception="RuntimeError"`.
+- The bucket bounds include 0.05 and 5.
+- `main` builds the two server configs on 8080 and 8081 (inspected, not
+  started).
 
-- `POST /posts/{id}/flags` → 200. Again with the same `postTypeId` and
-  a new score → 200 with the same `id` and the new score. The list
-  shows one flag.
-- `score` 0 and 5 → 200; -1 and 6 → 400. Missing `userId` → 400.
-- `DELETE /posts/{id}/flags/{flagId}` by the post's author → 204. By
-  another user → 403. Twice → 404. On a post from the other domain →
-  404.
-- Flags on a deleted post: list → 404.
-
-**Rankings** (`test_rankings.py`)
-
-Rankings are domain-wide, so these tests use a fresh domain state, or
-assert only on the resources they created.
-
-- Each post type in the domain appears once, including types with no
-  flags (empty `resources`).
-- At most 5 resources per post type, ordered by `averageScore`, then
-  `flagCount`, both descending.
-- A deleted post's flags and a deleted resource aren't ranked.
-
-**Paging** (`test_paging.py`)
-
-- No params → `size` 20, `number` 0. `size=500` → `size` 100.
-  `page=999` → empty `content`, correct `totalElements` and
-  `totalPages`.
-- `sort=id` → ascending ids; `sort=id,desc` → descending.
-- The §4.4 paging cases, as observed.
-
-**Shapes** (`test_shapes.py`): every fixture in §4.3.
-
-**Migrations** (`test_migrations.py`): the cases in [T1](#t1).
+**Contract** (Docker): [T12](#t12).
 
 ## 8. Alternatives & Recommendations
 
-- **Explicit assertions plus shape fixtures**, recommended, instead of
-  diffing whole recorded responses. Whole-response diffs break on ids,
-  timestamps and ordering, and need a normalizer that grows into its
-  own project.
-- **Testcontainers**, recommended, instead of running against the
-  Compose stack. It keeps the suite away from real data, runs the same
-  in CI, and can start a Java and a Python stack in turn without port
-  clashes. The cost is a few minutes for the first Java image build.
-- **The suite lives under `backend/posts-python`** even though it also
-  tests Java, because that's where its virtualenv and tooling go
-  ([Q5](implementation-plan.md#q5)).
+- **No services layer yet.** Recommended (KISS). Adding pass-through
+  services now would be a speculative abstraction. Phase 3 adds them
+  with the first real rule.
+- **Two uvicorn servers in one process**, recommended over
+  `prometheus_client.start_http_server`, which serves only metrics, not
+  health. Also recommended over two processes, which would need a
+  process manager in the image.
+- **A separate image name for Python** (`posts-python:local`),
+  recommended, so switching back to Java is instant.
+- **Ordering lookups by `id`.** Recommended: deterministic, and it
+  matches what Java returns in practice.
 
 ## 9. Open Questions
 
-None here. All of this feature's open questions, including the two
-this phase raises ([Q4](implementation-plan.md#q4) and
-[Q5](implementation-plan.md#q5)), are in the plan's
-[§9](implementation-plan.md#9-open-questions).
+None here. All open questions are in the plan's
+[§9](implementation-plan.md#9-open-questions). This phase adds
+[Q7](implementation-plan.md#q7), answered: the same default password as Java.
