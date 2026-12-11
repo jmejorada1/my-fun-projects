@@ -1,0 +1,25 @@
+# Switches the `posts` service to the Python backend. Enable it with this line in .env:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.posts-python.yml
+# See backend/posts-python/README.md.
+services:
+  posts-migrate:
+    image: flyway/flyway:12.4.0-alpine
+    command: [-url=jdbc:postgresql://postgres:5432/posts-db, -user=postgres,
+              -schemas=posts, -defaultSchema=posts, -createSchemas=true,
+              -locations=filesystem:/flyway/sql, migrate]
+    environment:
+      FLYWAY_PASSWORD: ${POSTGRES_PASSWORD:-P@55w0rd}
+    volumes:
+      - ./backend/posts/src/main/resources/db/migration:/flyway/sql:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  posts:
+    # Its own image name, so building Python doesn't overwrite the Java image
+    image: posts-python:local
+    build:
+      context: ./backend/posts-python
+    depends_on:
+      posts-migrate:
+        condition: service_completed_successfully

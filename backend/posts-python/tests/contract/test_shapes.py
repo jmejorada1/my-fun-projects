@@ -173,6 +173,7 @@ def test_problem_400_validation_shape(client, scenario):
     assert_shape("problem-400-validation", response.json())
 
 
+@pytest.mark.lookups
 def test_problem_400_header_shape(client):
     assert_shape("problem-400-header", client.get("/post-types").json())
 
@@ -201,13 +202,16 @@ def test_user_shape(client):
     assert_shape("user", created.json())
 
 
+@pytest.mark.lookups
 def test_lookup_domains_shape(client):
     assert_shape("lookup-domains", client.get("/domains").json())
 
 
+@pytest.mark.lookups
 def test_lookup_categories_shape(client):
     assert_shape("lookup-categories", client.get("/resource-categories", headers=headers(BIGOTRY)).json())
 
 
+@pytest.mark.lookups
 def test_lookup_post_types_shape(client):
     assert_shape("lookup-post-types", client.get("/post-types", headers=headers(BIGOTRY)).json())

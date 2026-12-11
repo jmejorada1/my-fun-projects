@@ -3,7 +3,7 @@ import pytest
 from conftest import BIGOTRY, STANDARD, headers
 
 
-pytestmark = pytest.mark.contract
+pytestmark = [pytest.mark.contract, pytest.mark.lookups]
 
 
 def test_domains_include_seeded_domains(client):

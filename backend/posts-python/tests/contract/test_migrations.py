@@ -36,8 +36,9 @@ def test_cli_history_matches_files(postgres, backend):
     assert all(row[2] == "t" for row in rows)
 
 
-@pytest.mark.skipif(backend_name() != "java", reason="Java-first migration order only applies to the Java backend")
 def test_java_first_then_cli_validates(backend_image):
+    if backend_name() != "java":
+        pytest.skip("Java-first migration order only applies to the Java backend")
     password = secrets.token_hex(16)
     with Network() as network:
         postgres = start_postgres(network, password)

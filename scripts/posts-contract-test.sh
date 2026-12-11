@@ -41,7 +41,7 @@ docker build -q -t "$IMAGE" "$CONTEXT" >/dev/null
 PY_DIR="$ROOT_DIR/backend/posts-python"
 VENV="$PY_DIR/.venv"
 STAMP="$VENV/.requirements-stamp"
-if [ ! -x "$VENV/bin/python" ] || [ ! -f "$STAMP" ] || [ "$PY_DIR/requirements-dev.txt" -nt "$STAMP" ]; then
+if [ ! -x "$VENV/bin/python" ] || [ ! -f "$STAMP" ] || [ "$PY_DIR/requirements-dev.txt" -nt "$STAMP" ] || [ "$PY_DIR/requirements.txt" -nt "$STAMP" ]; then
   echo "Setting up backend/posts-python/.venv ..."
   python3 -m venv "$VENV"
   "$VENV/bin/pip" install -q -r "$PY_DIR/requirements-dev.txt"

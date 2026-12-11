@@ -9,7 +9,7 @@
 #   ./scripts/quality/quality-gate.sh --base origin/main --threshold 90
 #   ./scripts/quality/quality-gate.sh --unit-only              # skip Testcontainers-backed posts tests
 #   ./scripts/quality/quality-gate.sh posts frontend loaders   # force these components
-#     (components: posts, frontend, diary-ui-angular, loaders)
+#     (components: posts, posts-python, frontend, diary-ui-angular, loaders)
 #
 # Reports: .quality/diff-cover-<component>.md (gitignored).
 
@@ -35,7 +35,7 @@ while [ $# -gt 0 ]; do
     --base) BASE_REF="${2:?--base needs a ref}"; shift 2 ;;
     --threshold) THRESHOLD="${2:?--threshold needs a number}"; shift 2 ;;
     --unit-only) UNIT_ONLY=1; shift ;;
-    posts|frontend|diary-ui-angular|loaders) COMPONENTS="$COMPONENTS $1"; shift ;;
+    posts|posts-python|frontend|diary-ui-angular|loaders) COMPONENTS="$COMPONENTS $1"; shift ;;
     -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
     *) echo "Unknown argument: $1 (see --help)" >&2; exit 2 ;;
   esac
@@ -97,6 +97,24 @@ gate_posts() {
   fi
   # JaCoCo paths are relative to the source root, not the repo root.
   diff_gate posts backend/posts/target/site/jacoco/jacoco.xml --src-roots backend/posts/src/main/java
+}
+
+gate_posts-python() {
+  local selection="not contract"
+  [ "$UNIT_ONLY" -eq 1 ] && selection="not contract and not integration"
+  local py_dir="$ROOT_DIR/backend/posts-python" venv="$ROOT_DIR/backend/posts-python/.venv"
+  local stamp="$venv/.requirements-stamp"
+  if [ ! -x "$venv/bin/python" ] || [ ! -f "$stamp" ] || [ "$py_dir/requirements-dev.txt" -nt "$stamp" ] || [ "$py_dir/requirements.txt" -nt "$stamp" ]; then
+    echo "Setting up backend/posts-python/.venv ..."
+    python3 -m venv "$venv" && "$venv/bin/pip" install -q -r "$py_dir/requirements-dev.txt" \
+      && touch "$stamp" || { fail "posts-python: venv setup failed"; return; }
+  fi
+  echo "── posts-python: pytest -m \"$selection\""
+  if ! (cd "$py_dir" && "$venv/bin/python" -m pytest -q -m "$selection" --cov=app --cov-report=xml:coverage.xml); then
+    fail "posts-python: tests failed"
+    return
+  fi
+  diff_gate posts-python backend/posts-python/coverage.xml
 }
 
 # Both Angular apps: component name, then app directory (also its project name).

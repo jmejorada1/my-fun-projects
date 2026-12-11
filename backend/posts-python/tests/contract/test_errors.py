@@ -19,23 +19,27 @@ def assert_problem(response, status: int) -> dict:
     return body
 
 
+@pytest.mark.lookups
 def test_missing_domain_header_is_400(client):
     body = assert_problem(client.get("/post-types"), 400)
 
     assert body["detail"] == "Required header 'X-Domain' is not present."
 
 
+@pytest.mark.lookups
 def test_blank_domain_header_is_400(client):
     # httpx refuses whitespace-only header values, so this sends an empty one
     assert_problem(client.get("/post-types", headers={"X-Domain": ""}), 400)
 
 
+@pytest.mark.lookups
 def test_unknown_domain_is_404_naming_the_domain(client):
     body = assert_problem(client.get("/post-types", headers={"X-Domain": "nope"}), 404)
 
     assert "nope" in body["detail"]
 
 
+@pytest.mark.lookups
 def test_domain_endpoints_need_no_domain_header(client):
     first = client.get("/domains")
 
@@ -102,6 +106,7 @@ def test_delete_post_without_user_header_is_400(client):
     assert_problem(client.delete(f"/posts/{post['id']}", headers=headers(BIGOTRY)), 400)
 
 
+@pytest.mark.lookups
 def test_allowed_origin_is_echoed(client):
     response = client.get("/post-types", headers={**headers(BIGOTRY), "Origin": ALLOWED_ORIGIN})
 
@@ -137,6 +142,7 @@ def test_preflight_from_other_origin_gets_no_allow_origin(client):
     assert response.text == "Invalid CORS request"
 
 
+@pytest.mark.lookups
 def test_simple_request_from_other_origin_is_403(client):
     # J3: plain-text 403 instead of a problem body
     response = client.get("/post-types", headers={**headers(BIGOTRY), "Origin": "http://evil.example"})
@@ -146,6 +152,7 @@ def test_simple_request_from_other_origin_is_403(client):
     assert response.text == "Invalid CORS request"
 
 
+@pytest.mark.lookups
 def test_trailing_slash_is_404(client):
     # J2: the 404 detail talks about a "static resource"
     body = assert_problem(client.get("/domains/"), 404)
@@ -153,6 +160,7 @@ def test_trailing_slash_is_404(client):
     assert body["detail"] == "No static resource domains."
 
 
+@pytest.mark.lookups
 def test_unsupported_method_is_405_with_allow_header(client):
     body = assert_problem(client.delete("/domains"), 405)
 

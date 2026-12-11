@@ -1,0 +1,5 @@
+Can you create a new backend in python preferably using fast-api (unless you have a better suggestion)? Can you do this without modifying the frontend? Can the new python backend posts run on the same port as the existing spring-boot java version? I want (the option) to be able to deploy either java or python backend. I want minimal to zero code changes to other parts of the application.
+---
+How this is built: implementation-plan.md in this folder. It is built in phases, and spec.md
+holds the current phase. Run the pipeline with --from=implement, so the reviewed spec.md is
+used as written (see the plan, "Running each phase with /feature-pipeline").

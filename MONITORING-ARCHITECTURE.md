@@ -60,6 +60,11 @@ Three properties of this design:
 - **Grafana never touches `posts`.** It only queries Prometheus's HTTP API.
   Removing Grafana wouldn't affect scraping or retention.
 
+> **Python backend:** when `posts` runs from `backend/posts-python`, it
+> serves `http_server_requests_seconds` with the same labels, so the HTTP
+> panels work. The JVM and HikariCP panels stay empty, because Python has
+> neither.
+
 ## 2. Inside `posts`: Micrometer
 
 Two dependencies in `backend/posts/pom.xml` provide all of this with no

@@ -162,6 +162,7 @@ Every error response is `application/problem+json`, built by one
 | Missing or blank required header | 400 | "Required header '<name>' is not present." |
 | `RequestValidationError` (body, path, query, header) | 400 | "Validation failed for one or more fields", plus `errors` |
 | Malformed or missing JSON body | 400 | "Failed to read request" |
+| Valid JSON of the wrong type in a body (`"score":"abc"`, or an array for an object); no `errors` map, as Jackson fails first | 400 | "Failed to read request" |
 | Wrong type in a path or header value | 400 | "Failed to convert '<name>' with value: '<value>'" |
 | Unsupported content type | 415 | As the contract tests pin |
 | `sqlalchemy.exc.IntegrityError` | 409 | "The request conflicts with an existing resource or constraint" |
@@ -176,8 +177,8 @@ error types map to Hibernate Validator's default messages:
 
 | Pydantic error | Message |
 |---|---|
-| `missing`, or `None` for a required field | `must not be null` |
-| blank string (the `NotBlank` validator in `schemas/common.py`) | `must not be blank` |
+| `missing`, or `None` for a plain required field (Java's `@NotNull`) | `must not be null` |
+| blank, missing or `null` value of a `NotBlank` field (Hibernate's `@NotBlank` rejects null too) | `must not be blank` |
 | `greater_than_equal` | `must be greater than or equal to {ge}` |
 | `less_than_equal` | `must be less than or equal to {le}` |
 | `string_too_long` | `size must be between 0 and {max_length}` |
@@ -339,34 +340,34 @@ Built now and unit-tested, used from Phase 3:
 
 ## 6. Implementation Tasks
 
-- [ ] <a id="t4"></a>**T4** — `requirements.txt`,
+- [x] <a id="t4"></a>**T4** — `requirements.txt`,
   `requirements-dev.txt`, `pytest.ini`, `app/config.py`.
   — satisfies [R1](implementation-plan.md#r1)
   — tests (unit): `test_config.py`: the cases in §7 "Config".
-- [ ] <a id="t5"></a>**T5** — `app/errors.py`, `app/schemas/common.py`,
+- [x] <a id="t5"></a>**T5** — `app/errors.py`, `app/schemas/common.py`,
   `app/paging.py`.
   — satisfies [R2](implementation-plan.md#r2)
   — tests (unit): `test_errors.py`, `test_validation_messages.py`,
   `test_paging.py` (§7).
-- [ ] <a id="t6"></a>**T6** — `app/db.py`, `app/models.py`.
+- [x] <a id="t6"></a>**T6** — `app/db.py`, `app/models.py`.
   — satisfies [R1](implementation-plan.md#r1)
   — tests (integration): `test_session.py`. A handler that writes and
   then raises leaves no row; a handler that returns commits; the search
   path resolves unqualified table names.
-- [ ] <a id="t7"></a>**T7** — `app/domain.py`,
+- [x] <a id="t7"></a>**T7** — `app/domain.py`,
   `app/repositories/lookups.py`, `app/schemas/lookups.py`, the three
   routers.
   — satisfies [R1](implementation-plan.md#r1), [R2](implementation-plan.md#r2)
   — tests (unit): `test_domain_dependency.py`; (integration):
   `test_lookup_repositories.py`, both domains plus the cross-domain case.
-- [ ] <a id="t8"></a>**T8** — `app/main.py` (`create_api`, CORS,
+- [x] <a id="t8"></a>**T8** — `app/main.py` (`create_api`, CORS,
   `redirect_slashes`, the docs paths, wiring the error handlers).
   — satisfies [R1](implementation-plan.md#r1), [R2](implementation-plan.md#r2)
   — tests (unit, `TestClient` with fake repositories):
   `test_api_app.py`. The lookup routes' JSON, 404 bodies and CORS
   headers; `/domains/` → 404; `/swagger-ui.html` and `/v3/api-docs` →
   200.
-- [ ] <a id="t9"></a>**T9** — `app/management.py`, the metrics
+- [x] <a id="t9"></a>**T9** — `app/management.py`, the metrics
   middleware, `main()` running both servers, `Dockerfile`,
   `.dockerignore`.
   — satisfies [R3](implementation-plan.md#r3)
@@ -374,14 +375,14 @@ Built now and unit-tested, used from Phase 3:
   `test_main.py` (§7); the image runs as UID 1001 (`docker run --rm
   posts-python:local id -u` → `1001`, checked in the contract fixture or
   by hand and noted).
-- [ ] <a id="t10"></a>**T10** — `docker-compose.posts-python.yml`,
+- [x] (manual checks pending, user) <a id="t10"></a>**T10** — `docker-compose.posts-python.yml`,
   `.env.example`, README "Running with Docker → Choosing the posts
   backend", and `backend/posts-python/README.md`.
   — satisfies [R3](implementation-plan.md#r3), [R4](implementation-plan.md#r4), [R5](implementation-plan.md#r5)
   — tests: `docker compose -f docker-compose.yml -f
   docker-compose.posts-python.yml config` renders; the manual checks
   below.
-- [ ] <a id="t11"></a>**T11** — Quality tooling (§4.9),
+- [x] <a id="t11"></a>**T11** — Quality tooling (§4.9),
   `backend/posts-python/CLAUDE.md`, the root `CLAUDE.md` component table
   and docker-reload line, README Architecture row, and a
   `MONITORING-ARCHITECTURE.md` note that the JVM and HikariCP panels are
@@ -390,7 +391,7 @@ Built now and unit-tested, used from Phase 3:
   — tests: `bash -n` on the changed scripts; `quality-gate.sh
   posts-python` passes; `CI=true` makes `touched_components` leave
   `posts-python` out (a check in the shell, noted).
-- [ ] <a id="t12"></a>**T12** — Contract: add the `lookups` marker to
+- [x] <a id="t12"></a>**T12** — Contract: add the `lookups` marker to
   `tests/contract/test_lookups.py` (module-level `pytestmark`) and to
   the `test_errors.py` tests that call only lookup routes. Then run
   `./scripts/posts-contract-test.sh python -m lookups` and
