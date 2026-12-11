@@ -210,7 +210,7 @@ from `docker-wait-for-posts.sh`.
 
 ## 6. Implementation Tasks
 
-- [ ] <a id="t1"></a>**T1** — `backend/posts-python/requirements-dev.txt`,
+- [x] <a id="t1"></a>**T1** — `backend/posts-python/requirements-dev.txt`,
   `pytest.ini`, `tests/contract/conftest.py`, `test_migrations.py`.
   The harness from §4.2, and the migration compatibility test: with
   `CONTRACT_BACKEND=java` only, on its own fresh Postgres, start Java
@@ -222,7 +222,7 @@ from `docker-wait-for-posts.sh`.
   — tests: `test_migrations.py::test_cli_history_matches_files`,
   `::test_java_first_then_cli_validates`, plus the session start
   itself.
-- [ ] <a id="t2"></a>**T2** — `tests/contract/shapes.py`, `fixtures/`,
+- [x] <a id="t2"></a>**T2** — `tests/contract/shapes.py`, `fixtures/`,
   and the `test_*.py` files in §4.1. Every case in §7, the shape
   fixtures recorded from Java (§4.3), and the observed behavior from
   §4.4 written in `implementation-notes.md`, with the cases that look
@@ -231,7 +231,7 @@ from `docker-wait-for-posts.sh`.
   — tests: the cases themselves, plus unit tests of `assert_shape`
   (missing key, extra key, type change, null vs value, empty array →
   each a clear failure message).
-- [ ] <a id="t3"></a>**T3** — `scripts/posts-contract-test.sh`,
+- [x] <a id="t3"></a>**T3** — `scripts/posts-contract-test.sh`,
   `MANIFESTS` in `security-scan.sh`, `.gitignore`,
   `backend/posts-python/README.md`. The README says this directory will
   hold the Python backend, links the plan, and explains how to run and

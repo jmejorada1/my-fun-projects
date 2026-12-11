@@ -1,6 +1,6 @@
 # Python posts backend — Implementation Plan
 
-**Source:** [backend-posts-python.txt](backend-posts-python.txt)  ·  **Date:** 2026-12-10  ·  **Status:** Draft. All open questions ([Q1–Q6](#9-open-questions)) answered (2026-12-10).
+**Source:** [backend-posts-python.txt](backend-posts-python.txt)  ·  **Date:** 2026-12-10  ·  **Status:** Draft. All open questions ([Q1–Q7](#9-open-questions)) answered (2026-12-10).
 
 Everything for this feature lives in this folder:
 
@@ -58,9 +58,9 @@ The requirement's questions, answered:
 | ID | Requirement (paraphrased) | Covered by |
 |---|---|---|
 | <a id="r1"></a>R1 | A new posts backend in Python, preferably FastAPI | [§4.2](#42-stack), [Phases 2–4](#phase-overview) |
-| <a id="r2"></a>R2 | No frontend changes | [§4.1](#41-the-contract-to-match), [Phase 1](#phase-1-contract-test-suite-against-java) ([T1–T3](#t1)), contract run in [T13](#t13) |
-| <a id="r3"></a>R3 | Runs on the same port as the Java backend | [§4.5](#45-choosing-the-backend), [T7](#t7), [T8](#t8) |
-| <a id="r4"></a>R4 | Either backend can be deployed (Docker Compose) | [§4.4](#44-schema-and-migrations), [§4.5](#45-choosing-the-backend), [T1](#t1), [T8](#t8) |
+| <a id="r2"></a>R2 | No frontend changes | [§4.1](#41-the-contract-to-match), [Phase 1](#phase-1-contract-test-suite-against-java) ([T1–T3](#t1)), contract run in [T17](#t17) |
+| <a id="r3"></a>R3 | Runs on the same port as the Java backend | [§4.5](#45-choosing-the-backend), [T9](#t9), [T10](#t10) |
+| <a id="r4"></a>R4 | Either backend can be deployed (Docker Compose) | [§4.4](#44-schema-and-migrations), [§4.5](#45-choosing-the-backend), [T1](#t1), [T10](#t10) |
 | <a id="r5"></a>R5 | Minimal to zero changes to other parts | [§4.8](#48-what-changes-outside-backendposts-python) |
 
 ## 3. Out of Scope
@@ -164,6 +164,12 @@ It commits on success and rolls back on any exception, so a post
 created together with a flag is one transaction, as in
 `PostService.createPost`. `created_at` and `updated_at` are set by the
 application, as JPA auditing does.
+
+Inserts take ids from the column's `nextval` default. The sequences
+step by 50, because that's how Hibernate's pooled optimizer reserves
+ids in blocks, so Python's ids jump by 50 per row. They can't collide
+with Java's: only one backend runs at a time, and Java reserves a fresh
+block, above every id Python used, each time it starts.
 
 ### 4.4 Schema and migrations
 
@@ -344,20 +350,20 @@ as the default backend, and keeps the stack working.
 
 | Phase | Adds | Tasks | Python usable? | Status |
 |---|---|---|---|---|
-| [1. Contract test suite, against Java](#phase-1-contract-test-suite-against-java) | The black-box suite that defines "same behavior" | [T1–T3](#t1) | — | **Next.** [spec.md](spec.md) written, awaiting your review |
-| [2. Scaffold, lookups and the Compose switch](#phase-2-scaffold-lookups-and-the-compose-switch) | App skeleton, errors, paging, management server, `/domains`, `/resource-categories`, `/post-types`, the override file | [T4–T8](#t4) | Read-only lookups | Not started |
-| [3. Resources, users and rankings](#phase-3-resources-users-and-rankings) | `/resources`, `/dev/users`, `/rankings` | [T9–T10](#t9) | Browsing | Not started |
-| [4. Posts and flags, feature complete](#phase-4-posts-and-flags-feature-complete) | Every post and flag endpoint, the full contract run | [T11–T13](#t11) | **Yes, fully** | Not started |
+| [1. Contract test suite, against Java](#phase-1-contract-test-suite-against-java) | The black-box suite that defines "same behavior" | [T1–T3](#t1) | — | **Done** (2026-12-10) |
+| [2. Scaffold, lookups and the Compose switch](#phase-2-scaffold-lookups-and-the-compose-switch) | App skeleton, errors, paging, management server, `/domains`, `/resource-categories`, `/post-types`, the override file | [T4–T12](#t4) | Read-only lookups | Spec drafted: [phases/p2-scaffold/spec.md](phases/p2-scaffold/spec.md) |
+| [3. Resources, users and rankings](#phase-3-resources-users-and-rankings) | `/resources`, `/dev/users`, `/rankings` | [T13–T14](#t13) | Browsing | Not started |
+| [4. Posts and flags, feature complete](#phase-4-posts-and-flags-feature-complete) | Every post and flag endpoint, the full contract run | [T15–T17](#t15) | **Yes, fully** | Not started |
 
 ### Running each phase with /feature-pipeline
 
 The pipeline implements everything in `spec.md` in one run, and it
 names its folder and branch after the requirements file. Every phase
-uses the same input file, so every phase runs in this folder, on a
-branch named `feature/backend-posts-python`. Three things must be reset
-between phases, or the next run picks up the old ones: `spec.md`,
-`.base-ref` (the commit the pipeline diffs against) and the old local
-branch.
+uses the same input file, so every phase runs in this folder, on the
+branch `feature/backend-posts-python`. All phases stay on that one
+branch, with one commit per phase (decided 2026-12-10). Two things
+must be reset between phases, or the next run picks up the old ones:
+`spec.md` and `.base-ref` (the commit the pipeline diffs against).
 
 **Checklist for each phase:**
 
@@ -365,11 +371,9 @@ branch.
    phase needs. Each question says which phase it affects.
 2. **Review `spec.md`** and change its `Status:` line from `Draft` to
    `Approved`.
-3. **Commit the docs** on the branch you'll start from. For Phase 1,
-   the current `backend-posts-python` branch is fine. Later phases
-   start from an up-to-date `main`. The pipeline branches from your
-   current commit and records it, so docs committed beforehand aren't
-   part of its review.
+3. **Commit the docs** on `feature/backend-posts-python`. The pipeline
+   records the current commit as its base, so docs committed beforehand
+   aren't part of its review.
 4. **Make sure Docker Desktop is running.** The contract suite and the
    Testcontainers tests need it.
 5. **Run the pipeline**, skipping its spec stage so the reviewed spec
@@ -383,10 +387,10 @@ branch.
    phase and overwrite `spec.md`. The pipeline also copies the input
    file to `requirements.txt` in this folder. That copy is expected.
 6. **Review the result.** The pipeline never commits. Check its
-   summary and the reports in this folder, then commit and open the PR
-   yourself, or type `/ship`.
-7. **After the PR merges:** run `git switch main && git pull`, then
-   `git branch -d feature/backend-posts-python`. Then ask Claude:
+   summary and the reports in this folder, then commit the phase on
+   `feature/backend-posts-python` (never `.base-ref`). One PR at the
+   end covers all phases.
+7. **After the phase is committed,** ask Claude:
    *"Prepare the next phase of docs/specs/backend-posts-python."*
    Claude will:
    - move `spec.md`, `requirements.txt`, `implementation-notes.md` and
@@ -394,7 +398,9 @@ branch.
    - delete `.base-ref`;
    - update this plan's Status column, and anything learned that
      changes later phases;
-   - write the next phase's `spec.md`, adding any new questions to
+   - write the next phase's `spec.md`, or, if a draft already exists in
+     `phases/p<N>-<name>/`, finalize it with what the last phase
+     recorded and move it to `spec.md`. New questions go in
      [§9](#9-open-questions).
 
 ### Phase 1: Contract test suite, against Java
@@ -427,35 +433,38 @@ every endpoint in [§7](#7-test-plan).
 
 ### Phase 2: Scaffold, lookups and the Compose switch
 
-- <a id="t4"></a>**T4** — `app/config.py`, `db.py`, `domain.py`,
-  `errors.py`, `paging.py`, `main.py`, the CORS middleware,
-  `redirect_slashes=False`, and the docs at `/swagger-ui.html` and
-  `/v3/api-docs`. Satisfies [R1](#r1) and [R2](#r2). Tests (unit):
-  JDBC URL parsing, valid and invalid; every exception mapped to its
-  `ProblemDetail`; 422 turned into 400 with an `errors` map; paging
-  limits; sort allow-list.
-- <a id="t5"></a>**T5** — `/domains`, `/domains/{id}`,
-  `/resource-categories[/{id}]`, `/post-types[/{id}]`. Satisfies
-  [R1](#r1). Tests (integration): lists are scoped to the domain; an id
-  from the other domain gives 404.
-- <a id="t6"></a>**T6** — Quality tooling: `posts-python` in
-  `quality-gate.sh` and `lib-tools.sh`'s `touched_components`
-  (`pytest --cov`, Cobertura XML for diff-cover, `--unit-only` skips
-  Testcontainers tests the same way it does for Java, and the default
-  `pytest` run skips the `contract` marker). `touched_components` leaves
-  it out when `CI=true`, which GitHub Actions sets, so CI never runs
-  Python tests ([Q6](#q6)). Also: its `requirements.txt` in
-  `security-scan.sh`'s `MANIFESTS`, the new `.claude/rules/` file, and
-  `backend/posts-python/CLAUDE.md`.
-- <a id="t7"></a>**T7** — `management.py`: health, info, prometheus,
-  the `http_server_requests_seconds` middleware ([§4.6](#46-observability)),
-  and the Dockerfile ([§4.7](#47-docker-image)). Satisfies [R3](#r3).
-  Tests: readiness fails when the DB is down; `uri` is the template;
-  `outcome` values match Micrometer's; the image runs as UID 1001.
-- <a id="t8"></a>**T8** — `docker-compose.posts-python.yml`,
-  `posts-migrate`, the `.env.example` line, and README "Running with
-  Docker → Choosing the posts backend". Satisfies [R3](#r3) and
-  [R4](#r4).
+The detail is in the [Phase 2 spec](phases/p2-scaffold/spec.md)
+(drafted ahead; it becomes `spec.md` when Phase 1 merges).
+
+- <a id="t4"></a>**T4** — `config.py`: the environment contract
+  ([§4.5](#45-choosing-the-backend)), JDBC URL parsing, the same
+  default DB password as Java ([Q7](#q7)). Satisfies [R1](#r1).
+- <a id="t5"></a>**T5** — `errors.py`, `paging.py`: `ProblemDetail`
+  for every error, 422 turned into 400 with Hibernate-style `errors`
+  messages, Spring's `Page` JSON and paging limits. Satisfies [R2](#r2).
+- <a id="t6"></a>**T6** — `db.py`, `models.py`: one session and
+  transaction per request, `search_path=posts`. Satisfies [R1](#r1).
+- <a id="t7"></a>**T7** — `X-Domain` resolution and cache, and the
+  lookup routes `/domains`, `/resource-categories` and `/post-types`,
+  scoped by domain. Satisfies [R1](#r1) and [R2](#r2).
+- <a id="t8"></a>**T8** — The API app: CORS, `redirect_slashes=False`,
+  docs at `/swagger-ui.html` and `/v3/api-docs`. Satisfies [R1](#r1)
+  and [R2](#r2).
+- <a id="t9"></a>**T9** — `management.py`: health, info, prometheus,
+  the `http_server_requests_seconds` middleware ([§4.6](#46-observability));
+  both servers in one process; the Dockerfile ([§4.7](#47-docker-image)).
+  Satisfies [R3](#r3).
+- <a id="t10"></a>**T10** — `docker-compose.posts-python.yml` with
+  `posts-migrate` and its own image name, the `.env.example` line, and
+  README "Running with Docker → Choosing the posts backend". Satisfies
+  [R3](#r3), [R4](#r4) and [R5](#r5).
+- <a id="t11"></a>**T11** — Quality tooling: `posts-python` in
+  `quality-gate.sh` and `touched_components`, left out when `CI=true`
+  ([Q6](#q6)); `requirements.txt` in `MANIFESTS`; the new
+  `.claude/rules/` file; `backend/posts-python/CLAUDE.md` and the root
+  docs. Satisfies [R5](#r5).
+- <a id="t12"></a>**T12** — A `lookups` marker on the contract tests
+  for these routes, passing on both backends. Satisfies [R2](#r2).
 
 **Manual checks:** with the `.env` line set, `./scripts/docker-run.sh`
 starts the Python `posts` on `API_PORT`; `curl
@@ -469,11 +478,11 @@ already has data. Until Phase 4, the README marks Python as incomplete.
 
 ### Phase 3: Resources, users and rankings
 
-- <a id="t9"></a>**T9** — `/resources` (create, paginated list with
+- <a id="t13"></a>**T13** — `/resources` (create, paginated list with
   `categoryId` and `search`, get, soft delete) with `postCount` and
   `flagSummary` filled in batches, not one query per row. `/dev/users`,
   off under `prod`. Satisfies [R1](#r1).
-- <a id="t10"></a>**T10** — `/rankings`, with the native query copied
+- <a id="t14"></a>**T14** — `/rankings`, with the native query copied
   from `PostFlagRepository.findTopRankedResourcesByPostType`. Satisfies
   [R1](#r1).
 
@@ -483,15 +492,15 @@ Java for the same seeded data (`./scripts/docker-run.sh bigotry-data`).
 
 ### Phase 4: Posts and flags, feature complete
 
-- <a id="t11"></a>**T11** — Every `/posts` route: create (with an
+- <a id="t15"></a>**T15** — Every `/posts` route: create (with an
   optional flag in the same transaction), the top-level alternate
   endpoint, replies, get, the three paginated lists (flags, reply
   counts and titles in batches), PATCH, and DELETE with the recursive
   soft delete. Satisfies [R1](#r1).
-- <a id="t12"></a>**T12** — `/posts/{id}/flags`: the upsert against
+- <a id="t16"></a>**T16** — `/posts/{id}/flags`: the upsert against
   the partial unique index (the same `ON CONFLICT` SQL), the active
   list, and removal with the ownership check. Satisfies [R1](#r1).
-- <a id="t13"></a>**T13** — Full contract run on both backends, plus a
+- <a id="t17"></a>**T17** — Full contract run on both backends, plus a
   side-by-side manual run of the IMDB app and the Angular diary on
   Python. Satisfies [R2](#r2) and [R4](#r4).
 
@@ -667,3 +676,14 @@ spec to match.
     scan.
 
   **Answer:** keep default
+
+- <a id="q7"></a>**Q7. A default database password.** Affects:
+  [Phase 2](#phase-2-scaffold-lookups-and-the-compose-switch) ([T4](#t4)).
+  Java's `application.yml` has the compose password (`P@55w0rd`) as a
+  built-in default, so it starts without any env vars. Should Python
+  copy that default, or require `SPRING_DATASOURCE_PASSWORD`? Compose
+  always sets it, so this only matters when you run Python by hand
+  outside Docker (you would `export` it first). Default: require it,
+  with no password in the code. Semgrep would flag a hardcoded one.
+
+  **Answer:** Use the same default password as Java: `P@55w0rd`.

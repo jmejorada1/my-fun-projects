@@ -1,0 +1,19 @@
+[
+  {
+    "postType": {
+      "id": "number",
+      "name": "string"
+    },
+    "resources": [
+      {
+        "averageScore": "number",
+        "flagCount": "number",
+        "resource": {
+          "displayName": "string",
+          "id": "number",
+          "name": "string"
+        }
+      }
+    ]
+  }
+]

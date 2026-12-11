@@ -1,0 +1,10 @@
+{
+  "detail": "string",
+  "errors": {
+    "bodyText": "string"
+  },
+  "instance": "string",
+  "status": "number",
+  "title": "string",
+  "type": "string"
+}

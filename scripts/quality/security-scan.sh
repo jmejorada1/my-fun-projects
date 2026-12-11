@@ -56,7 +56,7 @@ rm -f "$STAMP"
 SCANNED_TREE="$(worktree_hash)"
 
 ANGULAR_APPS="frontend/imdb-ui-angular frontend/diary-cya-ui-angular"
-MANIFESTS="backend/posts/pom.xml frontend/imdb-ui-angular/package-lock.json frontend/diary-cya-ui-angular/package-lock.json backend/imdb-data-python/requirements.txt"
+MANIFESTS="backend/posts/pom.xml frontend/imdb-ui-angular/package-lock.json frontend/diary-cya-ui-angular/package-lock.json backend/imdb-data-python/requirements.txt backend/posts-python/requirements-dev.txt"
 if [ "$SCAN_ALL" -eq 1 ]; then
   SOURCES="backend/posts/src frontend/imdb-ui-angular/src frontend/diary-cya-ui-angular/src backend/imdb-data-python"
   SCAN_MANIFESTS="$MANIFESTS"

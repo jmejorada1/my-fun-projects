@@ -7,9 +7,7 @@ Python backend copies each one, so the two match
 in Java yet. Fixing an entry means changing Java, then the contract
 test that pins it, then the Python backend.
 
-**Status:** empty until [Phase 1](implementation-plan.md#phase-1-contract-test-suite-against-java)
-runs. Phase 1's implementer adds an entry for each case in
-[spec.md §4.4](spec.md#44-observed-java-behavior) that looks wrong.
+**Status:** six entries from [Phase 1](implementation-plan.md#phase-1-contract-test-suite-against-java).
 
 ## Entry format
 
@@ -27,4 +25,50 @@ One section per issue, numbered J1, J2, ...:
 
 ## Issues
 
-None recorded yet.
+### J1. Unknown sort property is a 500
+
+- **Request:** `GET /resources?sort=nonexistentField` with `X-Domain: imdb/bigotry` (any paged endpoint).
+- **Java does:** `500` `application/problem+json`, `detail` "An unexpected error occurred".
+- **Expected:** `400`, because the client sent a bad value. The generic 500 text hides the cause.
+- **Pinned by:** `test_errors.py::test_server_error_body_is_generic`, `test_paging.py::test_unknown_sort_property_is_500`.
+- **Fix:** handle Spring Data's `PropertyReferenceException` in `GlobalExceptionHandler`, or allow-list sort properties.
+
+### J2. Trailing slash 404 says "No static resource"
+
+- **Request:** `GET /domains/`.
+- **Java does:** `404`, `detail` "No static resource domains.".
+- **Expected:** a 404 is right (no trailing-slash match), but the message talks about static resources, which is misleading for an API.
+- **Pinned by:** `test_errors.py::test_trailing_slash_is_404`.
+- **Fix:** a custom message for `NoResourceFoundException` in `GlobalExceptionHandler`.
+
+### J3. Disallowed origin gets a plain-text 403
+
+- **Request:** `GET /post-types` with `Origin: http://evil.example`, or a preflight `OPTIONS /posts` from it.
+- **Java does:** `403`, `text/plain` body "Invalid CORS request", no `Access-Control-Allow-Origin`. Every other error is `application/problem+json`.
+- **Expected:** blocking is right, but the body breaks the error format that the frontends' `error.interceptor.ts` expects. Browsers hide the body anyway, so impact is low.
+- **Pinned by:** `test_errors.py::test_simple_request_from_other_origin_is_403` (status, body and missing header), `::test_preflight_from_other_origin_gets_no_allow_origin` (same).
+- **Fix:** none needed unless a non-browser client matters; a CORS filter that writes a ProblemDetail.
+
+### J4. Fractional score is silently truncated
+
+- **Request:** `POST /posts` with `"postTypeId": <id>, "score": 5.5`.
+- **Java does:** `201`, the flag's `score` is `5`. `"5"` (a string) is also accepted and stored as `5`; `3.0` as `3`.
+- **Expected:** `400` for `5.5`. Jackson's float-to-int coercion drops the fraction, so the stored value differs from what the client sent.
+- **Pinned by:** `test_errors.py::test_score_is_coerced_by_jackson`.
+- **Fix:** disable `DeserializationFeature.ACCEPT_FLOAT_AS_INT` (and `ALLOW_COERCION_OF_SCALARS` if strings should be refused too).
+
+### J5. Flag removal ignores the post in the path
+
+- **Request:** `DELETE /posts/{postA}/flags/{flagOnPostB}` with `X-User-Id` set to B's author.
+- **Java does:** `204`, and B's flag is deleted although the URL names post A. With A's author it is `403` ("User A is not the author of post B"). `PostFlagService.removeFlag` loads the flag by id and domain and never compares the path `postId`.
+- **Expected:** `404` when the flag doesn't belong to the post in the path.
+- **Pinned by:** `test_flags.py::test_flag_removal_ignores_the_post_in_the_path`.
+- **Fix:** check `flag.getPost().getId()` against the path `postId` in `PostFlagService.removeFlag`.
+
+### J6. Flag `userId` is never checked
+
+- **Request:** `POST /posts/{id}/flags` with `"userId": 999999999` (no such user).
+- **Java does:** `200`, the flag is stored.
+- **Expected:** `404` for an unknown user, as for posts and replies. Flag ownership on removal depends on a real user (see the ownership caveat in `architecture.md` §5).
+- **Pinned by:** `test_flags.py::test_flag_user_id_is_not_checked_against_users`.
+- **Fix:** look the user up by domain in `PostFlagService.addOrUpdateFlag`.

@@ -1,0 +1,27 @@
+{
+  "flag": {
+    "createdAt": "string",
+    "id": "number",
+    "postId": "number",
+    "postType": {
+      "id": "number",
+      "name": "string"
+    },
+    "score": "number",
+    "updatedAt": "string"
+  },
+  "post": {
+    "bodyText": "string",
+    "createdAt": "string",
+    "data": "null",
+    "flags": [],
+    "id": "number",
+    "parentPostId": "null",
+    "replyCount": "number",
+    "resourceDisplayName": "null",
+    "resourceId": "number",
+    "updatedAt": "string",
+    "userId": "number",
+    "username": "string"
+  }
+}

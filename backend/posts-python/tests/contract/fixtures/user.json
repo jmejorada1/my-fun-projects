@@ -1,0 +1,9 @@
+{
+  "createdAt": "string",
+  "email": "string",
+  "firstName": "null",
+  "id": "number",
+  "lastName": "null",
+  "updatedAt": "string",
+  "username": "string"
+}
