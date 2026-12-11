@@ -8,7 +8,7 @@ Everything for this feature lives in this folder:
 |---|---|
 | [backend-posts-python.txt](backend-posts-python.txt) | The original requirement, and the file `/feature-pipeline` takes as input |
 | `implementation-plan.md` | This file: the design, the phases, and **every open question** ([§9](#9-open-questions)) |
-| [spec.md](spec.md) | The spec for the **current phase** only, which is what the pipeline implements. Now: Phase 2 |
+| [spec.md](spec.md) | The spec for the **current phase** only, which is what the pipeline implements. Now: Phase 3 |
 | [java-api-issues.md](java-api-issues.md) | Java API behavior that looks wrong, found by the contract suite, to fix in Java later ([Q4](#q4)). Stays here across phases |
 | `phases/p<N>-<name>/` | A finished phase's spec and pipeline reports, moved here once it merges ([§6](#running-each-phase-with-feature-pipeline)) |
 
@@ -58,7 +58,7 @@ The requirement's questions, answered:
 | ID | Requirement (paraphrased) | Covered by |
 |---|---|---|
 | <a id="r1"></a>R1 | A new posts backend in Python, preferably FastAPI | [§4.2](#42-stack), [Phases 2–4](#phase-overview) |
-| <a id="r2"></a>R2 | No frontend changes | [§4.1](#41-the-contract-to-match), [Phase 1](#phase-1-contract-test-suite-against-java) ([T1–T3](#t1)), contract run in [T17](#t17) |
+| <a id="r2"></a>R2 | No frontend changes | [§4.1](#41-the-contract-to-match), [Phase 1](#phase-1-contract-test-suite-against-java) ([T1–T3](#t1)), contract run in [T21](#t21) |
 | <a id="r3"></a>R3 | Runs on the same port as the Java backend | [§4.5](#45-choosing-the-backend), [T9](#t9), [T10](#t10) |
 | <a id="r4"></a>R4 | Either backend can be deployed (Docker Compose) | [§4.4](#44-schema-and-migrations), [§4.5](#45-choosing-the-backend), [T1](#t1), [T10](#t10) |
 | <a id="r5"></a>R5 | Minimal to zero changes to other parts | [§4.8](#48-what-changes-outside-backendposts-python) |
@@ -351,9 +351,9 @@ as the default backend, and keeps the stack working.
 | Phase | Adds | Tasks | Python usable? | Status |
 |---|---|---|---|---|
 | [1. Contract test suite, against Java](#phase-1-contract-test-suite-against-java) | The black-box suite that defines "same behavior" | [T1–T3](#t1) | — | **Done** (2026-12-10) |
-| [2. Scaffold, lookups and the Compose switch](#phase-2-scaffold-lookups-and-the-compose-switch) | App skeleton, errors, paging, management server, `/domains`, `/resource-categories`, `/post-types`, the override file | [T4–T12](#t4) | Read-only lookups | **In progress**: [spec.md](spec.md) |
-| [3. Resources, users and rankings](#phase-3-resources-users-and-rankings) | `/resources`, `/dev/users`, `/rankings` | [T13–T14](#t13) | Browsing | Not started |
-| [4. Posts and flags, feature complete](#phase-4-posts-and-flags-feature-complete) | Every post and flag endpoint, the full contract run | [T15–T17](#t15) | **Yes, fully** | Not started |
+| [2. Scaffold, lookups and the Compose switch](#phase-2-scaffold-lookups-and-the-compose-switch) | App skeleton, errors, paging, management server, `/domains`, `/resource-categories`, `/post-types`, the override file | [T4–T12](#t4) | Read-only lookups | **Done** (2026-12-10); live `.env` switch check pending (you) |
+| [3. Resources, users and rankings](#phase-3-resources-users-and-rankings) | `/resources`, `/dev/users`, `/rankings` | [T13–T18](#t13) | Browsing | **In progress**: [spec.md](spec.md) |
+| [4. Posts and flags, feature complete](#phase-4-posts-and-flags-feature-complete) | Every post and flag endpoint, the full contract run | [T19–T21](#t19) | **Yes, fully** | Not started |
 
 ### Running each phase with /feature-pipeline
 
@@ -433,7 +433,7 @@ every endpoint in [§7](#7-test-plan).
 
 ### Phase 2: Scaffold, lookups and the Compose switch
 
-The detail is in the [Phase 2 spec](spec.md).
+The detail is in the archived [Phase 2 spec](phases/p2-scaffold/spec.md).
 
 - <a id="t4"></a>**T4** — `config.py`: the environment contract
   ([§4.5](#45-choosing-the-backend)), JDBC URL parsing, the same
@@ -477,13 +477,26 @@ already has data. Until Phase 4, the README marks Python as incomplete.
 
 ### Phase 3: Resources, users and rankings
 
-- <a id="t13"></a>**T13** — `/resources` (create, paginated list with
-  `categoryId` and `search`, get, soft delete) with `postCount` and
-  `flagSummary` filled in batches, not one query per row. `/dev/users`,
-  off under `prod`. Satisfies [R1](#r1).
-- <a id="t14"></a>**T14** — `/rankings`, with the native query copied
+The detail is in the [Phase 3 spec](spec.md). Counts, flag summaries
+and rankings are proven with integration tests that seed posts and
+flags in SQL, since Python can't write them until Phase 4.
+
+- <a id="t13"></a>**T13** — Models and repositories for resources and
+  users, including the batch `postCount` and `flagSummary` queries and
+  the escaped search. Satisfies [R1](#r1).
+- <a id="t14"></a>**T14** — `/resources` (create, paged list with
+  `categoryId` and `search`, get, soft delete), with the services layer.
+  Satisfies [R1](#r1) and [R2](#r2).
+- <a id="t15"></a>**T15** — `/dev/users`, off under `prod`, with an
+  `@Email`-like validator. Satisfies [R1](#r1) and [R2](#r2).
+- <a id="t16"></a>**T16** — `/rankings`, with the native query copied
   from `PostFlagRepository.findTopRankedResourcesByPostType`. Satisfies
-  [R1](#r1).
+  [R1](#r1) and [R2](#r2).
+- <a id="t17"></a>**T17** — Phase 2 review follow-ups: the default-sort
+  fallback, and small test gaps. Satisfies [R2](#r2).
+- <a id="t18"></a>**T18** — Contract suite maintenance: fix the flaky
+  PATCH timestamp test and record J7, add a `resources` marker, and run
+  both backends. Satisfies [R2](#r2).
 
 **Manual checks:** on Python, the IMDB app's dashboard search, the
 category filter and the rankings panel show the same results as on
@@ -491,15 +504,15 @@ Java for the same seeded data (`./scripts/docker-run.sh bigotry-data`).
 
 ### Phase 4: Posts and flags, feature complete
 
-- <a id="t15"></a>**T15** — Every `/posts` route: create (with an
+- <a id="t19"></a>**T19** — Every `/posts` route: create (with an
   optional flag in the same transaction), the top-level alternate
   endpoint, replies, get, the three paginated lists (flags, reply
   counts and titles in batches), PATCH, and DELETE with the recursive
   soft delete. Satisfies [R1](#r1).
-- <a id="t16"></a>**T16** — `/posts/{id}/flags`: the upsert against
+- <a id="t20"></a>**T20** — `/posts/{id}/flags`: the upsert against
   the partial unique index (the same `ON CONFLICT` SQL), the active
   list, and removal with the ownership check. Satisfies [R1](#r1).
-- <a id="t17"></a>**T17** — Full contract run on both backends, plus a
+- <a id="t21"></a>**T21** — Full contract run on both backends, plus a
   side-by-side manual run of the IMDB app and the Angular diary on
   Python. Satisfies [R2](#r2) and [R4](#r4).
 
