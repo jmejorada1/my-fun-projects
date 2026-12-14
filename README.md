@@ -41,7 +41,7 @@ domains are implemented, both on IMDB's catalog:
 | Component | Path | Stack | Role |
 |---|---|---|---|
 | `posts` | [`backend/posts`](backend/posts) | Spring Boot 4 / Java 25 | REST API for resources, posts, replies and flags. Owns the schema; Flyway migrations run on startup. |
-| `posts-python` | [`backend/posts-python`](backend/posts-python) | FastAPI / Python 3.14 | Optional replacement for `posts` under Docker Compose, built in phases. Only the lookup endpoints work yet. See [Choosing the posts backend](#choosing-the-posts-backend). |
+| `posts-python` | [`backend/posts-python`](backend/posts-python) | FastAPI / Python 3.14 | Optional replacement for `posts` under Docker Compose, built in phases. Everything but `/posts` and flags works so far. See [Choosing the posts backend](#choosing-the-posts-backend). |
 | `imdb-ui-angular` | [`frontend/imdb-ui-angular`](frontend/imdb-ui-angular) | Angular 22 | SPA served by nginx. Calls `posts` from the browser. |
 | `imdb-data-python` | [`backend/imdb-data-python`](backend/imdb-data-python) | Python | One-off jobs that import IMDB titles and seed mock data. Not long-running services. |
 | `postgres` | — | Postgres 16 | One database (`posts-db`), one schema (`posts`), owned by `posts`' migrations. |
@@ -102,8 +102,8 @@ ports instead, add this line to `.env`:
 COMPOSE_FILE=docker-compose.yml:docker-compose.posts-python.yml
 ```
 
-Python is incomplete until Phase 4: only `/domains`,
-`/resource-categories` and `/post-types` work. Run `./scripts/db-backup.sh`
+Python is incomplete until Phase 4: the lookups, `/resources`,
+`/dev/users` and `/rankings` work, but `/posts` and flags don't. Run `./scripts/db-backup.sh`
 first, then `./scripts/docker-reload.sh backend`. Delete the line and
 reload again to go back to Java; its image is kept, so no Maven rebuild is
 needed. Kubernetes always runs Java.

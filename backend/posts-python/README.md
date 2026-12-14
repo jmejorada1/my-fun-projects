@@ -5,9 +5,9 @@ The design, phases and decided questions are in the
 [implementation plan](../../docs/specs/backend-posts-python/implementation-plan.md).
 Java stays the reference implementation.
 
-**Status: Phase 2.** Only `/domains`, `/resource-categories` and
-`/post-types` work. Posts, resources, users, flags and rankings arrive in
-Phases 3 and 4. Don't switch a stack with real data to Python until then.
+**Status: Phase 3.** The lookups (`/domains`, `/resource-categories`,
+`/post-types`), `/resources`, `/dev/users` and `/rankings` work. Posts
+and flags arrive in Phase 4. Don't switch a stack with real data to Python until then.
 
 ## Running it
 
@@ -44,7 +44,7 @@ Compose stack or `.env`. Docker must be running.
 ./scripts/posts-contract-test.sh java                  # build the Java image and run the suite
 ./scripts/posts-contract-test.sh java -k test_posts    # extra args go to pytest
 ./scripts/posts-contract-test.sh python                # build the Python image and run the suite
-./scripts/posts-contract-test.sh python -m lookups     # only the tests for routes Python has so far
+./scripts/posts-contract-test.sh python -m "lookups or resources"   # only the tests for routes Python has so far
 ```
 
 The script builds `posts-contract-<backend>:local`, creates `.venv` from
