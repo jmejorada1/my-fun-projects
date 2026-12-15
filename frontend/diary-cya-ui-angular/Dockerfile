@@ -11,8 +11,11 @@ RUN npm run build
 
 # Runs as uid 101 (nginx) and listens on 8080. The app files stay owned by
 # root, so the server can't modify them; only the config folder is writable.
-FROM nginxinc/nginx-unprivileged:1.27-alpine
+FROM nginxinc/nginx-unprivileged:1.30-alpine
 USER root
+# Upstream's last 1.30-alpine build (2026-10-19) ships unpatched Alpine
+# packages. Drop this once a newer tag is published.
+RUN apk upgrade --no-cache
 RUN mkdir /usr/share/nginx/config && chown nginx:nginx /usr/share/nginx/config
 COPY --from=build /app/dist/diary-cya-ui-angular/browser /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/conf.d/default.conf
