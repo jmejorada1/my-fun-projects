@@ -56,6 +56,7 @@ jobs:
         with:
           name: coverage-reports
           path: .quality/
+          include-hidden-files: true # .quality/ is a dot-directory, skipped by default
           if-no-files-found: ignore
 
   hook-tests:
@@ -95,4 +96,5 @@ jobs:
         with:
           name: security-reports
           path: .quality/
+          include-hidden-files: true # .quality/ is a dot-directory, skipped by default
           if-no-files-found: ignore
