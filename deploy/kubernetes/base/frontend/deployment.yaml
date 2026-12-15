@@ -37,6 +37,8 @@ spec:
               path: /
               port: http
             periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
           resources:
             requests:
               cpu: 50m
