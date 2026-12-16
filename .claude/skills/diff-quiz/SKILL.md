@@ -90,7 +90,9 @@ What to test (roughly 2:1 diff vs concepts):
 
 Rules:
 - Ground every question in the actual diff, and link the code it's about as
-  `[path:line](path#Lline)` (repo-relative). Read the code before asking about it.
+  `[path:line](../path#Lline)`: the text shows the repo-relative path, and the
+  target starts with `../` because the quiz lives in `.quizzes/`. Read the code
+  before asking about it.
 - **No giveaways in multiple choice:** keep all four options similar in length
   and specificity. Don't make the correct one the longest or most hedged, and
   don't put absolute words ("always", "never") only in the wrong ones.
@@ -130,7 +132,7 @@ Write **the whole quiz up front**, in both modes, using this structure:
 
 ### Q1. Multiple choice
 
-<question text>. See [deploy/kubernetes/base/gateway/httproute.yaml:12](deploy/kubernetes/base/gateway/httproute.yaml#L12).
+<question text>. See [deploy/kubernetes/base/gateway/httproute.yaml:12](../deploy/kubernetes/base/gateway/httproute.yaml#L12).
 
 - A. ...
 - B. ...
