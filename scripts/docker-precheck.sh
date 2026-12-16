@@ -25,7 +25,7 @@ cd "$ROOT_DIR"
 # the host-side `ports:` entries in docker-compose.yml without hand-editing
 # both places.
 [ -f .env ] && set -o allexport && source .env && set +o allexport
-REQUIRED_PORTS=("${FRONTEND_PORT:-4200}" "${DIARY_ANGULAR_UI_PORT:-4301}" "${API_PORT:-8080}" "${POSTGRES_PORT:-5433}" "${PROMETHEUS_PORT:-9090}" "${GRAFANA_PORT:-3000}")
+REQUIRED_PORTS=("${FRONTEND_PORT:-4200}" "${DIARY_REACT_UI_PORT:-4300}" "${DIARY_ANGULAR_UI_PORT:-4301}" "${API_PORT:-8080}" "${POSTGRES_PORT:-5433}" "${PROMETHEUS_PORT:-9090}" "${GRAFANA_PORT:-3000}")
 
 FAIL_COUNT=0
 
@@ -114,7 +114,7 @@ for port in "${REQUIRED_PORTS[@]}"; do
   case "$port" in
     ''|*[!0-9]*)
       fail "invalid port value: '$port'" \
-        "Check FRONTEND_PORT/DIARY_ANGULAR_UI_PORT/API_PORT/POSTGRES_PORT in .env — each must be a plain number (1-65535)."
+        "Check FRONTEND_PORT/DIARY_REACT_UI_PORT/DIARY_ANGULAR_UI_PORT/API_PORT/POSTGRES_PORT in .env — each must be a plain number (1-65535)."
       continue
       ;;
   esac

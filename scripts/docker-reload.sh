@@ -7,9 +7,10 @@
 # everything else (including postgres data) untouched.
 #
 # Usage:
-#   ./scripts/docker-reload.sh                    # rebuild + redeploy all three (default)
+#   ./scripts/docker-reload.sh                    # rebuild + redeploy all four (default)
 #   ./scripts/docker-reload.sh frontend           # the IMDB UI only
-#   ./scripts/docker-reload.sh diary-angular      # the CYA diary UI only
+#   ./scripts/docker-reload.sh diary-react        # the CYA diary UI only
+#   ./scripts/docker-reload.sh diary-angular      # the paused Angular diary UI only
 #   ./scripts/docker-reload.sh backend            # posts only
 #   ./scripts/docker-reload.sh frontend backend   # any combination
 
@@ -34,6 +35,7 @@ cd "$ROOT_DIR"
 # ports the stack actually came up on.
 [ -f .env ] && set -o allexport && source .env && set +o allexport
 FRONTEND_PORT="${FRONTEND_PORT:-4200}"
+DIARY_REACT_UI_PORT="${DIARY_REACT_UI_PORT:-4300}"
 DIARY_ANGULAR_UI_PORT="${DIARY_ANGULAR_UI_PORT:-4301}"
 API_PORT="${API_PORT:-8080}"
 
@@ -54,6 +56,9 @@ for arg in "$@"; do
     frontend)
       SERVICES+=("frontend")
       ;;
+    diary-react)
+      SERVICES+=("diary-ui-react")
+      ;;
     diary-angular)
       SERVICES+=("diary-ui-angular")
       ;;
@@ -63,14 +68,14 @@ for arg in "$@"; do
       ;;
     *)
       echo "Unknown argument: $arg" >&2
-      echo "Usage: $(basename "$0") [frontend] [diary-angular] [backend]" >&2
+      echo "Usage: $(basename "$0") [frontend] [diary-react] [diary-angular] [backend]" >&2
       exit 1
       ;;
   esac
 done
 
 if [ "${#SERVICES[@]}" -eq 0 ]; then
-  SERVICES=(frontend diary-ui-angular posts)
+  SERVICES=(frontend diary-ui-react diary-ui-angular posts)
   RELOAD_BACKEND=true
 fi
 
@@ -100,5 +105,6 @@ fi
 echo
 echo "Done. Updated: ${SERVICES[*]}"
 echo "  Frontend: http://localhost:${FRONTEND_PORT}"
-echo "  Diary:    http://localhost:${DIARY_ANGULAR_UI_PORT}"
+echo "  Diary:    http://localhost:${DIARY_REACT_UI_PORT}"
+echo "  Diary (Angular, paused): http://localhost:${DIARY_ANGULAR_UI_PORT}"
 echo "  API:      http://localhost:${API_PORT}/swagger-ui.html"

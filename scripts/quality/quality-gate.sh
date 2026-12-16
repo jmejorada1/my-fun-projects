@@ -9,7 +9,7 @@
 #   ./scripts/quality/quality-gate.sh --base origin/main --threshold 90
 #   ./scripts/quality/quality-gate.sh --unit-only              # skip Testcontainers-backed posts tests
 #   ./scripts/quality/quality-gate.sh posts frontend loaders   # force these components
-#     (components: posts, frontend, diary-ui-angular, loaders)
+#     (components: posts, frontend, diary-ui-react, diary-ui-angular, loaders)
 #
 # Reports: .quality/diff-cover-<component>.md (gitignored).
 
@@ -35,7 +35,7 @@ while [ $# -gt 0 ]; do
     --base) BASE_REF="${2:?--base needs a ref}"; shift 2 ;;
     --threshold) THRESHOLD="${2:?--threshold needs a number}"; shift 2 ;;
     --unit-only) UNIT_ONLY=1; shift ;;
-    posts|frontend|diary-ui-angular|loaders) COMPONENTS="$COMPONENTS $1"; shift ;;
+    posts|frontend|diary-ui-react|diary-ui-angular|loaders) COMPONENTS="$COMPONENTS $1"; shift ;;
     -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
     *) echo "Unknown argument: $1 (see --help)" >&2; exit 2 ;;
   esac
@@ -114,6 +114,20 @@ gate_angular() {
 
 gate_frontend() { gate_angular frontend imdb-ui-angular; }
 gate_diary-ui-angular() { gate_angular diary-ui-angular diary-cya-ui-angular; }
+
+# React apps: component name, then app directory. Coverage settings
+# (scope, Cobertura output) are in the app's vite.config.ts.
+gate_react() {
+  local comp="$1" dir="frontend/$2"
+  echo "── $comp: vitest run --coverage"
+  if ! (cd "$dir" && npx vitest run --coverage); then
+    fail "$comp: tests failed"
+    return
+  fi
+  diff_gate "$comp" "$dir/coverage/cobertura-coverage.xml"
+}
+
+gate_diary-ui-react() { gate_react diary-ui-react diary-cya-ui-react; }
 
 gate_loaders() {
   echo "── loaders: pytest --cov"

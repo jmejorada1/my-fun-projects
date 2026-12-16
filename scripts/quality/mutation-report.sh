@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Report-only mutation testing: PIT for posts, Stryker for both Angular UIs,
+# Report-only mutation testing: PIT for posts, Stryker for the UIs,
 # on the source files changed since the base (or everything with --all).
 # Never fails on results; the test-reviewer agent triages the survivors.
 # Pipeline and local use only: too slow for CI.
@@ -7,7 +7,7 @@
 # Usage:
 #   ./scripts/quality/mutation-report.sh                        # changed files vs. main
 #   ./scripts/quality/mutation-report.sh --base <ref>
-#   ./scripts/quality/mutation-report.sh --all [posts|frontend|diary-ui-angular] # whole-codebase baseline
+#   ./scripts/quality/mutation-report.sh --all [posts|frontend|diary-ui-react|diary-ui-angular] # whole-codebase baseline
 #
 # Report: .quality/mutation-summary.md, plus the raw mutation-posts.xml and
 # mutation-<ui>-*.json and each tool's log (gitignored).
@@ -35,12 +35,12 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --base) BASE_REF="${2:?--base needs a ref}"; shift 2 ;;
     --all) ALL=1; shift ;;
-    posts|frontend|diary-ui-angular) COMPONENTS="$COMPONENTS $1"; shift ;;
+    posts|frontend|diary-ui-react|diary-ui-angular) COMPONENTS="$COMPONENTS $1"; shift ;;
     -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
     *) echo "Unknown argument: $1 (see --help)" >&2; exit 2 ;;
   esac
 done
-[ -z "$COMPONENTS" ] && COMPONENTS="posts frontend diary-ui-angular"
+[ -z "$COMPONENTS" ] && COMPONENTS="posts frontend diary-ui-react diary-ui-angular"
 
 mkdir -p "$OUT_DIR"
 rm -f "$OUT_DIR"/mutation-*
@@ -90,13 +90,14 @@ report_posts() {
   section "posts (PIT)" "$(python3 -I "$SCRIPT_DIR/mutation-summary.py" pit "$src" "$OUT_DIR/mutation-posts.xml")"
 }
 
-# Both Angular apps: component name, then app directory.
-report_angular() {
-  local comp="$1" dir="$2"
+# Every UI app: component name, app directory, then its source root.
+report_ui() {
+  local comp="$1" dir="$2" src="$3"
   local file files="" skipped=""
   # Domain configs are display data (labels, colors), not logic.
-  for file in $(targets $dir/src/app .ts | grep -v -e '\.spec\.ts$' -e '/core/domain/configs/'); do
-    if [ -f "${file%.ts}.spec.ts" ]; then
+  for file in $( { targets "$src" .ts; targets "$src" .tsx; } \
+                 | grep -v -E -e '\.spec\.tsx?$' -e '/core/domain/configs/' -e '/test/'); do
+    if [ -f "${file%.*}.spec.${file##*.}" ]; then
       files="$files ${file#$dir/}"
     else
       skipped="$skipped ${file#$dir/}"
@@ -135,8 +136,9 @@ report_angular() {
 $note"
 }
 
-report_frontend() { report_angular frontend frontend/imdb-ui-angular; }
-report_diary-ui-angular() { report_angular diary-ui-angular frontend/diary-cya-ui-angular; }
+report_frontend() { report_ui frontend frontend/imdb-ui-angular frontend/imdb-ui-angular/src/app; }
+report_diary-ui-react() { report_ui diary-ui-react frontend/diary-cya-ui-react frontend/diary-cya-ui-react/src; }
+report_diary-ui-angular() { report_ui diary-ui-angular frontend/diary-cya-ui-angular frontend/diary-cya-ui-angular/src/app; }
 
 cat >"$SUMMARY" <<EOF
 # Mutation report

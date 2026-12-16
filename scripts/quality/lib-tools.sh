@@ -47,11 +47,12 @@ worktree_hash() {
   } | git hash-object --stdin
 }
 
-# Maps changed files to component names: posts, frontend, diary-ui-angular, loaders.
+# Maps changed files to component names: posts, frontend, diary-ui-react, diary-ui-angular, loaders.
 touched_components() {
   local files="$1" comps=""
   echo "$files" | grep -q '^backend/posts/' && comps="$comps posts"
   echo "$files" | grep -q '^frontend/imdb-ui-angular/' && comps="$comps frontend"
+  echo "$files" | grep -q '^frontend/diary-cya-ui-react/' && comps="$comps diary-ui-react"
   echo "$files" | grep -q '^frontend/diary-cya-ui-angular/' && comps="$comps diary-ui-angular"
   echo "$files" | grep -q '^backend/imdb-data-python/' && comps="$comps loaders"
   echo "$comps"

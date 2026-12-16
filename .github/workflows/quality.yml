@@ -37,6 +37,7 @@ jobs:
           cache: npm
           cache-dependency-path: |
             frontend/imdb-ui-angular/package-lock.json
+            frontend/diary-cya-ui-react/package-lock.json
             frontend/diary-cya-ui-angular/package-lock.json
       - uses: actions/setup-python@v7
         with:
@@ -45,6 +46,9 @@ jobs:
         run: npm ci
         working-directory: frontend/imdb-ui-angular
       - name: Install diary UI dependencies
+        run: npm ci
+        working-directory: frontend/diary-cya-ui-react
+      - name: Install Angular diary UI dependencies
         run: npm ci
         working-directory: frontend/diary-cya-ui-angular
       - name: Coverage gate (≥85% of changed lines)
