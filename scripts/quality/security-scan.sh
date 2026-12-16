@@ -4,7 +4,11 @@
 #   - Semgrep (OWASP Top 10 + language rules + secrets) on changed source files
 #   - osv-scanner for known CVEs in dependency manifests (Maven incl.
 #     transitive, npm lockfile, pip requirements) when a manifest changed
+#   - with --all, also Dockerfiles, deploy/, compose files, workflows and
+#     scripts for Semgrep, and an osv-scanner scan of every image that
+#     ships: each Dockerfile built, plus compose's stock images
 # Fails on Semgrep ERROR findings or dependency vulns with CVSS >= 7.0.
+# The image scan is report-only.
 # Pattern-level only: authorization/IDOR/domain-scoping logic still needs
 # the security-auditor agent (or a human).
 #
@@ -13,7 +17,8 @@
 #   ./scripts/quality/security-scan.sh --base origin/main
 #   ./scripts/quality/security-scan.sh --all               # whole repo, all manifests
 #
-# Reports: .quality/semgrep.{json,txt}, .quality/osv.{json,txt} (gitignored).
+# Reports: .quality/semgrep.{json,txt}, .quality/osv.{json,txt}, and with
+# --all .quality/images.txt and .quality/images/ (all gitignored).
 # .quality/security-scan.stamp records the working tree and base it scanned;
 # .claude/hooks/require-fresh-security-scan.sh checks it before the
 # security-auditor agent runs.
@@ -41,7 +46,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --base) BASE_REF="${2:?--base needs a ref}"; shift 2 ;;
     --all) SCAN_ALL=1; shift ;;
-    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,25p' "$0"; exit 0 ;;
     *) echo "Unknown argument: $1 (see --help)" >&2; exit 2 ;;
   esac
 done
@@ -60,6 +65,7 @@ MANIFESTS="backend/posts/pom.xml frontend/imdb-ui-angular/package-lock.json fron
 if [ "$SCAN_ALL" -eq 1 ]; then
   SOURCES="backend/posts/src frontend/imdb-ui-angular/src frontend/diary-cya-ui-angular/src backend/imdb-data-python"
   SCAN_MANIFESTS="$MANIFESTS"
+  SOURCES="$SOURCES $(git ls-files '*Dockerfile' 'docker-compose*.yml' 'deploy/*.yaml' 'deploy/*.yml' '.github/workflows/*.yml' 'scripts/*.sh' | tr '\n' ' ')"
 else
   MERGE_BASE="$(resolve_base "$BASE_REF")" || exit 2
   CHANGED="$(changed_files "$MERGE_BASE")"
@@ -148,6 +154,107 @@ EOF
   echo "  $summary (details: .quality/osv.txt)"
   echo "$summary" | grep -q 'blocking=0 ' || FAILURES="$FAILURES osv"
 fi
+
+# ── Images (--all only, report-only) ─────────────────────────────────────
+# Upstream base images lag their distros' fixes, so any threshold here would
+# fail every run. The counts are for reading, not for gating.
+IMAGE_DIR="$OUT_DIR/images"
+
+record_image_failure() {
+  echo "$2" >"$IMAGE_DIR/$1.failed"
+  echo "  $1: $2"
+}
+
+scan_image() {
+  local ref="$1" name="$2"
+  if ! docker save "$ref" -o "$IMAGE_DIR/$name.tar"; then
+    record_image_failure "$name" "docker save failed"
+    return
+  fi
+  docker run --rm -v "$IMAGE_DIR:/img" "$OSV_IMAGE" \
+    scan image --archive "/img/$name.tar" --format json >"$IMAGE_DIR/$name.json" 2>/dev/null
+  rm -f "$IMAGE_DIR/$name.tar"
+}
+
+build_and_scan() {
+  local dir="$1" name
+  name="$(basename "$dir")"
+  if ! docker build -q -t "security-scan/$name" "$dir" >"$IMAGE_DIR/$name.build.log" 2>&1; then
+    record_image_failure "$name" "build failed (see .quality/images/$name.build.log)"
+    return
+  fi
+  rm -f "$IMAGE_DIR/$name.build.log"
+  scan_image "security-scan/$name" "$name"
+}
+
+pull_and_scan() {
+  local ref="$1" name
+  name="$(echo "$ref" | tr '/:' '__')"
+  if ! docker pull -q "$ref" >/dev/null 2>&1; then
+    record_image_failure "$name" "pull failed"
+    return
+  fi
+  scan_image "$ref" "$name"
+}
+
+scan_images() {
+  [ "$SCAN_ALL" -eq 1 ] || { rm -rf "${OUT_DIR:?}/images" "$OUT_DIR/images.txt"; return; }
+  echo "Images ($OSV_IMAGE, report-only): building and scanning everything that ships"
+  rm -rf "${OUT_DIR:?}/images"
+  mkdir -p "$IMAGE_DIR"
+  for dockerfile in $(git ls-files '*Dockerfile'); do
+    build_and_scan "$(dirname "$dockerfile")"
+  done
+  for ref in $(sed -n 's/^ *image: *//p' docker-compose.yml); do
+    pull_and_scan "$ref"
+  done
+  python3 - "$IMAGE_DIR" "$CVSS_FAIL_AT" >"$OUT_DIR/images.txt" <<'EOF'
+import json, pathlib, sys
+image_dir, high_at = pathlib.Path(sys.argv[1]), float(sys.argv[2])
+
+def score(group):
+    sev = group.get("max_severity") or "0"
+    return float(sev) if sev.replace(".", "", 1).isdigit() else 0.0
+
+def fixed_ids(pkg):
+    return {v["id"] for v in pkg.get("vulnerabilities", [])
+            for a in v.get("affected", []) for r in a.get("ranges", [])
+            if any("fixed" in e for e in r.get("events", []))}
+
+def findings(report):
+    for result in report.get("results", []):
+        for pkg in result.get("packages", []):
+            fixed = fixed_ids(pkg)
+            for group in pkg.get("groups", []):
+                yield pkg["package"], group, bool(fixed & set(group["ids"]))
+
+rows, details, totals = [], [], {"vulns": 0, "high": 0, "high_with_fix": 0}
+for failed in sorted(image_dir.glob("*.failed")):
+    rows.append(f"{failed.stem:40} {failed.read_text().strip()}")
+for path in sorted(image_dir.glob("*.json")):
+    try:
+        report = json.loads(path.read_text())
+    except json.JSONDecodeError:
+        rows.append(f"{path.stem:40} scan failed")
+        continue
+    found = sorted(findings(report), key=lambda f: -score(f[1]))
+    counts = {"vulns": len(found),
+              "high": sum(score(g) >= high_at for _, g, _ in found),
+              "high_with_fix": sum(score(g) >= high_at and fix for _, g, fix in found)}
+    for key in totals:
+        totals[key] += counts[key]
+    rows.append(f"{path.stem:40} " + " ".join(f"{k}={v}" for k, v in counts.items()))
+    for pkg, group, fix in found:
+        ids = ", ".join(group.get("aliases") or group.get("ids", []))
+        details.append(f"CVSS {score(group):4.1f}  {pkg['name']}@{pkg['version']}  ({path.stem}){'  fix available' if fix else ''}\n           {ids}")
+print("\n".join(rows), "", *details, sep="\n")
+print(f"SUMMARY images={len(rows)} " + " ".join(f"{k}={v}" for k, v in totals.items()) + f" (high: CVSS >= {high_at}, report-only)")
+EOF
+  sed -n '1,/^$/p' "$OUT_DIR/images.txt" | sed '/^$/d; s/^/  /'
+  echo "  $(tail -1 "$OUT_DIR/images.txt") (details: .quality/images.txt)"
+}
+
+scan_images
 
 printf 'tree=%s\nbase=%s\n' "$SCANNED_TREE" "$([ "$SCAN_ALL" -eq 1 ] && echo all || echo "$BASE_REF")" >"$STAMP"
 
