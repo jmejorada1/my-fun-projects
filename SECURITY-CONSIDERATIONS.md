@@ -55,8 +55,10 @@ Roughly in priority order:
    can be enumerated.
 5. **No TLS.** Compose and local Kubernetes are plain HTTP. TLS only
    appears in the AWS target ([`OVERALL-ARCHITECTURE.md`](OVERALL-ARCHITECTURE.md#5-aws-deployment-feasibility)).
-6. **No security response headers.** Neither nginx nor the API sets
-   `Content-Security-Policy`, `X-Content-Type-Options`, `X-Frame-Options`,
+6. **Few security response headers.** nginx sets none. The Java API
+   sends Spring Security's defaults (`X-Content-Type-Options`,
+   `X-Frame-Options: DENY`, `Cache-Control: no-store`, `X-XSS-Protection: 0`),
+   and the Python API copies them. Nobody sets `Content-Security-Policy`,
    `Referrer-Policy` or `Strict-Transport-Security`.
 7. **CSRF protection is disabled.** Deliberate for a stateless JSON API
    with no cookies ([`backend/posts/docs/architecture.md`](backend/posts/docs/architecture.md#92-security--cors));

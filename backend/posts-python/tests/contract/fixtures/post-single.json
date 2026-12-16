@@ -1,0 +1,14 @@
+{
+  "bodyText": "string",
+  "createdAt": "string",
+  "data": "null",
+  "flags": [],
+  "id": "number",
+  "parentPostId": "null",
+  "replyCount": "number",
+  "resourceDisplayName": "null",
+  "resourceId": "number",
+  "updatedAt": "string",
+  "userId": "number",
+  "username": "string"
+}

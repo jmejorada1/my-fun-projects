@@ -1,0 +1,20 @@
+{
+  "category": {
+    "displayName": "string",
+    "id": "number",
+    "name": "string"
+  },
+  "createdAt": "string",
+  "displayName": "string",
+  "flagSummary": [
+    {
+      "averageScore": "number",
+      "flagCount": "number",
+      "postTypeName": "string"
+    }
+  ],
+  "id": "number",
+  "name": "string",
+  "postCount": "number",
+  "updatedAt": "string"
+}
