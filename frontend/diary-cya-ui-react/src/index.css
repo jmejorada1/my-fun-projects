@@ -59,3 +59,22 @@ button:disabled {
   opacity: 0.6;
   cursor: default;
 }
+
+input[type='text'],
+input[type='search'],
+input[type='date'],
+input[type='datetime-local'],
+select,
+textarea {
+  font: inherit;
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  max-width: 100%;
+}
+
+textarea {
+  width: 100%;
+}
