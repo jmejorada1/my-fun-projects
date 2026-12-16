@@ -332,7 +332,7 @@ Python tools (diff-cover, pytest) are installed automatically into
 
 ```bash
 ./scripts/quality/security-scan.sh                 # changed files vs. main
-./scripts/quality/security-scan.sh --all           # whole repo (CI runs this weekly)
+./scripts/quality/security-scan.sh --all           # whole repo and every image (CI runs this weekly)
 ```
 
 Both scanners run in pinned Docker images, so nothing is installed
@@ -342,6 +342,12 @@ locally:
 |---|---|---|
 | Semgrep | Changed source files: OWASP Top 10, Java, TypeScript, Python and secrets rulesets | Any `ERROR`-severity finding |
 | osv-scanner | `pom.xml` (including transitive dependencies), `package-lock.json`, `requirements.txt`, whenever one of them changed | Any vulnerability with CVSS ≥ 7.0 |
+| osv-scanner, images (`--all` only) | Every image that ships: each Dockerfile built, plus the stock `image:` entries in `docker-compose.yml` | Nothing: report-only, in `.quality/images.txt` |
+
+With `--all`, Semgrep also covers Dockerfiles, `deploy/`, compose files,
+workflows and `scripts/`. The image scan is report-only because upstream
+base images lag their distros' fixes, so any threshold would fail every
+week. Building every image makes `--all` take several minutes.
 
 Scanners find patterns, not logic flaws. That's why the
 `security-auditor` still reviews authorization and domain scoping by hand.

@@ -14,7 +14,7 @@ spec:
       labels:
         app.kubernetes.io/name: frontend
     spec:
-      # No runAsNonRoot: nginx:1.27-alpine's master process starts as root
+      # No runAsNonRoot: nginx:1.30-alpine's master process starts as root
       # (spec §4.2, §10 step 8).
       containers:
         - name: frontend
@@ -37,6 +37,8 @@ spec:
               path: /
               port: http
             periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
           resources:
             requests:
               cpu: 50m

@@ -60,6 +60,7 @@ jobs:
         with:
           name: coverage-reports
           path: .quality/
+          include-hidden-files: true # .quality/ is a dot-directory, skipped by default
           if-no-files-found: ignore
 
   hook-tests:
@@ -79,7 +80,7 @@ jobs:
 
   security-scan:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45 # --all builds every image
     steps:
       - uses: actions/checkout@v7
         with:
@@ -94,9 +95,21 @@ jobs:
           else
             ./scripts/quality/security-scan.sh --all
           fi
+      - name: Job summary
+        if: always()
+        run: |
+          {
+            for report in semgrep osv images; do
+              [ -f ".quality/$report.txt" ] && echo "- **$report**: \`$(tail -1 ".quality/$report.txt")\`"
+            done
+            if [ -f .quality/images.txt ]; then
+              echo; echo '```'; sed -n '1,/^$/p' .quality/images.txt; echo '```'
+            fi
+          } >>"$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: security-reports
           path: .quality/
+          include-hidden-files: true # .quality/ is a dot-directory, skipped by default
           if-no-files-found: ignore
