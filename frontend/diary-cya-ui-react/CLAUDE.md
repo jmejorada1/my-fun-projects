@@ -51,14 +51,20 @@ a missing file.
   kept in `localStorage`; `useCurrentUser()` re-renders on login and
   logout), `http.ts` (`apiRequest`: adds `X-Domain: diary/cya`, and
   `X-User-Id` once someone is logged in; turns `ProblemDetail` errors
-  into `AppHttpError`), `RequireAuth.tsx`.
+  into `AppHttpError`; `messageOf` picks the message to show),
+  `RequireAuth.tsx`, `diary.ts` (loads people, contexts and the user's
+  posts, and turns posts into entries) and `useDiary.ts` (the hook a
+  screen uses to load the diary and add people or delete entries).
 - `api/`: one module per posts resource. Only these call `apiRequest`,
-  and only `apiRequest` calls `fetch` (besides `config.ts`).
-- `features/`: one folder per screen. `shared/`: the header.
+  and only `apiRequest` calls `fetch` (besides `config.ts`). `page.ts`
+  loads every page of a list endpoint.
+- `features/`: one folder per screen; a screen's form logic sits next to
+  it as a plain `.ts` module (`log-entry/entry-form.ts`). `shared/`: the
+  header and the person picker.
 - `test/`: fetch stubs and fixtures for specs.
 
-From Phase 4, `diary/` holds the diary logic copied from the Angular
-diary's `src/app/diary/` with its tests (spec
+`diary/` holds the diary logic copied from the Angular diary's
+`src/app/diary/` with its tests (spec
 [Q22](../../docs/specs/diary-cya-ui-react/spec.md#q22)). It stays plain
 TypeScript with no React or browser APIs, so a later mobile client can
 reuse it. If `schemaVersion` ever changes, change both apps in the same

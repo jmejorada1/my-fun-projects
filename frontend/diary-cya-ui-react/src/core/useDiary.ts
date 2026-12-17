@@ -1,0 +1,47 @@
+import { useEffect, useMemo, useState } from 'react';
+import { deletePost } from '../api/posts';
+import { createPerson } from '../api/resources';
+import type { Person } from '../diary/timeline';
+import { EMPTY_DIARY, loadDiary } from './diary';
+import { messageOf } from './http';
+import { useCurrentUser } from './session';
+
+/** Loads the logged-in user's diary on mount, and keeps it in step with adds and deletes. */
+export function useDiary() {
+  const userId = useCurrentUser()?.id;
+  const [diary, setDiary] = useState(EMPTY_DIARY);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (userId === undefined) {
+      return;
+    }
+    let active = true;
+    loadDiary(userId)
+      .then((loaded) => active && setDiary(loaded))
+      .catch((err: unknown) => active && setLoadError(messageOf(err, 'Could not load the diary.')))
+      .finally(() => active && setLoading(false));
+    return () => {
+      active = false;
+    };
+  }, [userId]);
+
+  const peopleById = useMemo(
+    () => new Map(diary.people.map((p) => [p.id, p])) as ReadonlyMap<number, Person>,
+    [diary.people],
+  );
+
+  async function addPerson(displayName: string, contextId: number): Promise<Person> {
+    const person = await createPerson(displayName, contextId);
+    setDiary((d) => ({ ...d, people: [...d.people, person] }));
+    return person;
+  }
+
+  async function deleteEntry(id: number): Promise<void> {
+    await deletePost(id);
+    setDiary((d) => ({ ...d, entries: d.entries.filter((e) => e.id !== id) }));
+  }
+
+  return { ...diary, peopleById, loading, loadError, addPerson, deleteEntry };
+}

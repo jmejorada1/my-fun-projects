@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { findUserByUsername, registerUser } from '../../api/users';
-import { AppHttpError } from '../../core/http';
+import { AppHttpError, messageOf } from '../../core/http';
 import { setCurrentUser } from '../../core/session';
 import styles from './LoginPage.module.css';
 
@@ -51,8 +51,7 @@ export function LoginPage() {
       setShowFieldErrors(false);
       return;
     }
-    const fallback = registering ? 'Registration failed.' : 'Login failed.';
-    setErrorMessage(err instanceof AppHttpError ? err.message : fallback);
+    setErrorMessage(messageOf(err, registering ? 'Registration failed.' : 'Login failed.'));
   }
 
   function useAnotherUsername() {

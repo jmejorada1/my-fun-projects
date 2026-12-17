@@ -46,8 +46,8 @@ service and quality-gate component `diary-ui-react`, port variable
 | [1. Localhost-only stack](#phase-1-localhost-only-stack) | Every published port bound to `127.0.0.1` | [T7](spec.md#6-implementation-tasks) (part), [T6](spec.md#6-implementation-tasks) (part) | No | — | — | Done by the Angular diary |
 | [2. Backups and wipe guard](#phase-2-backups-and-wipe-guard) | `db-backup.sh`, `db-restore.sh`, the wipe guard | [T8, T9](spec.md#6-implementation-tasks) | No | — | — | Done by the Angular diary |
 | [3. Domain, scaffold and login](#phase-3-domain-scaffold-and-login) | `diary/cya` domain, the React app, login | [T1, T10, T16](spec.md#6-implementation-tasks), parts of [T7, T11, T17](spec.md#6-implementation-tasks) | Seed only | `V19` | — | Implemented, manual checks pending. Domain seed done by the Angular diary |
-| [4. Log entries and the timeline](#phase-4-log-entries-and-the-timeline) | Log, list, filter and delete entries | Parts of [T11–T14, T17](spec.md#6-implementation-tasks) | No | — | **Starts** (append-only) | **Next** |
-| [5. Editing and history](#phase-5-editing-and-history) | Editable `data`, revisions, entry detail | [T3](spec.md#6-implementation-tasks), parts of [T6, T11, T14, T15](spec.md#6-implementation-tasks) | Yes | `V20` | Edits leave history | Not started |
+| [4. Log entries and the timeline](#phase-4-log-entries-and-the-timeline) | Log, list, filter and delete entries | Parts of [T11–T14, T17](spec.md#6-implementation-tasks) | No | — | **Starts** (append-only) | Implemented, manual checks pending |
+| [5. Editing and history](#phase-5-editing-and-history) | Editable `data`, revisions, entry detail | [T3](spec.md#6-implementation-tasks), parts of [T6, T11, T14, T15](spec.md#6-implementation-tasks) | Yes | `V20` | Edits leave history | **Next** |
 | [6. Responses and tags](#phase-6-responses-and-tags) | Responses, tag groups, status, outcomes, lessons | Parts of [T11–T15](spec.md#6-implementation-tasks) | No | — | Full entry model, responses tracked | Not started |
 | [7. Screenshots](#phase-7-screenshots) | Attachments in the API and the UI | [T4, T5](spec.md#6-implementation-tasks), parts of [T6, T11, T13–T15](spec.md#6-implementation-tasks) | Yes | `V21` | Evidence | Not started |
 | [8. People and rename](#phase-8-people-and-rename) | People pages with counts and lessons, renaming a person | [T2](spec.md#6-implementation-tasks), parts of [T11, T15, T17](spec.md#6-implementation-tasks) | Yes | — | Phase 1 complete | Not started |
@@ -281,7 +281,10 @@ no editing (it would leave no history until
   categories, settings, sources, severity 1 to 5. Unknown kinds are
   ignored, so later responses won't break this version.
 - API layer: resources (list every page, search, create), posts (create,
-  list every page by user, delete).
+  list every page by user, delete). As in the Angular diary, the person
+  picker searches the people already loaded rather than calling
+  `GET /resources?search=`: every person is loaded for the timeline's
+  filters anyway.
 - Log entry screen ([T14](spec.md#6-implementation-tasks), without
   screenshots or "My response"): quick capture with the three required
   fields; the "What happened" and "Effect on me" groups; person picker

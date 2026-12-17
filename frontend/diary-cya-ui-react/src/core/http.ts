@@ -22,6 +22,11 @@ export class AppHttpError extends Error {
   }
 }
 
+/** The backend's message for a failed request, or `fallback` for anything else. */
+export function messageOf(err: unknown, fallback: string): string {
+  return err instanceof AppHttpError ? err.message : fallback;
+}
+
 export interface ApiRequestOptions {
   method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
   /** Sent as JSON. */
