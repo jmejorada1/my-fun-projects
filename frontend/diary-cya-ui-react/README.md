@@ -110,6 +110,36 @@ API on its own rather than the whole stack:
 The stack's posts API allows `http://localhost:4300` as a CORS origin.
 Run outside Docker, it allows only `http://localhost:4200`.
 
+### End-to-end tests
+
+The Playwright tests drive every screen in Chromium, at desktop and
+phone width, against a real posts API. They never use your stack: the
+script starts a separate one with its own database (UI on 14300, API on
+18080), and deletes it when the tests finish. It's safe to run while
+your stack is up.
+
+```bash
+npx playwright install chromium                    # once
+./scripts/quality/e2e-diary-react.sh               # from the repo root
+./scripts/quality/e2e-diary-react.sh timeline.e2e.ts --project desktop
+./scripts/quality/e2e-diary-react.sh --ui          # Playwright's UI, to pick and watch tests
+./scripts/quality/e2e-diary-react.sh --headed --project desktop --workers=1   # a visible browser
+```
+
+The script rebuilds the stack on every run. To rerun tests without
+rebuilding, leave the stack up with `--keep`, then run Playwright
+directly in this folder; it uses the same ports by default:
+
+```bash
+./scripts/quality/e2e-diary-react.sh --keep login.e2e.ts
+npx playwright test --ui                           # as often as you like
+docker compose -p my-fun-projects-e2e down -v      # when you're done
+```
+
+The HTML report, traces of failed tests, and screenshots of every
+screen in light and dark go in `e2e-output/`. Open the report with
+`npx playwright show-report e2e-output/report`.
+
 ## How it's built
 
 - React 19, strict TypeScript, Vite, React Router, plain `fetch` and CSS

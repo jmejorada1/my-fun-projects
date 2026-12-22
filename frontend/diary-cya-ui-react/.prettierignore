@@ -2,3 +2,4 @@ dist/
 coverage/
 reports/
 package-lock.json
+e2e-output/

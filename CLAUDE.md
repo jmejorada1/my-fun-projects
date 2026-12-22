@@ -97,6 +97,10 @@ does, tell the user and wait. Don't relaunch it yourself.
   tests and fails if under 85% of lines changed since `main` are covered.
 - `./scripts/quality/security-scan.sh`: Semgrep plus osv-scanner, run in Docker.
 - CI runs both on every PR.
+- `./scripts/quality/e2e-diary-react.sh [--keep] [playwright args]`: the React
+  diary's Playwright tests, on a throwaway Compose project with its own
+  ports and volume, so they never touch real data. CI runs it on PRs that
+  touch the diary, `posts` or compose; it isn't a required check yet.
 - `./scripts/quality/mutation-report.sh [--all]`: report-only mutation testing
   (PIT, Stryker) of changed files. Local and pipeline only, not CI.
 - `/feature-pipeline <requirements-file>` runs spec → implement+tests →
