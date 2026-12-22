@@ -122,7 +122,18 @@ your stack is up.
 npx playwright install chromium                    # once
 ./scripts/quality/e2e-diary-react.sh               # from the repo root
 ./scripts/quality/e2e-diary-react.sh timeline.e2e.ts --project desktop
-./scripts/quality/e2e-diary-react.sh --keep --ui   # Playwright's UI; the stack stays up
+./scripts/quality/e2e-diary-react.sh --ui          # Playwright's UI, to pick and watch tests
+./scripts/quality/e2e-diary-react.sh --headed --project desktop --workers=1   # a visible browser
+```
+
+The script rebuilds the stack on every run. To rerun tests without
+rebuilding, leave the stack up with `--keep`, then run Playwright
+directly in this folder; it uses the same ports by default:
+
+```bash
+./scripts/quality/e2e-diary-react.sh --keep login.e2e.ts
+npx playwright test --ui                           # as often as you like
+docker compose -p my-fun-projects-e2e down -v      # when you're done
 ```
 
 The HTML report, traces of failed tests, and screenshots of every
