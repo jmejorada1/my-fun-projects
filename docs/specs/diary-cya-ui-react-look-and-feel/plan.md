@@ -62,18 +62,20 @@ So the tests get their own Compose project with its own volume and
 ports:
 
 - `scripts/quality/e2e-diary-react.sh [--keep] [playwright args]` runs
-  `docker compose -p my-fun-projects-e2e up --build --wait` with only
-  `postgres`, `posts` and `diary-ui-react`, runs Playwright, then
-  `down -v`. `--keep` leaves the stack up for debugging.
+  `docker compose -p my-fun-projects-e2e up --build` with only
+  `postgres`, `posts` and `diary-ui-react`, waits until the API answers
+  for `diary/cya` (`posts` has no healthcheck, so `--wait` can't tell),
+  runs Playwright, then `down -v`. `--keep` leaves the stack up for
+  debugging.
 - It sets `API_PORT=18080`, `DIARY_REACT_UI_PORT=14300` and
   `POSTGRES_PORT=15433` in the environment. Compose prefers the shell
   environment over `.env`, and the CORS origin and the UI's
   `API_BASE_URL` derive from those variables, so they stay consistent
   with no Compose changes.
-- Guards: the script refuses a project name other than
-  `my-fun-projects-e2e`, and `playwright.config.ts` refuses a base URL on
-  a port from the real stack (4300, 4301, 8080). A fresh volume every run
-  means no leftovers between runs.
+- Guards: the project name is fixed in the script, and
+  `e2e/support/env.ts` refuses a base URL or API URL on a port from the
+  real stack (4300, 4301, 8080). The script removes any stack left by
+  `--keep` before starting, so every run gets a fresh volume.
 - It works while the real stack is up, since nothing is shared. If
   Docker Desktop isn't running, the script says so and stops.
 
@@ -91,7 +93,8 @@ frontend/diary-cya-ui-react/
     login.e2e.ts
     log-entry.e2e.ts
     timeline.e2e.ts
-    screenshots.e2e.ts       # captures only, no assertions (see §3.5)
+    screens.e2e.ts           # per-screen checks: overflow, axe, screenshots (§3.4, §3.5)
+  e2e-output/                # git-ignored: HTML report, failure traces, screenshots
 ```
 
 - Files are `*.e2e.ts`, which Vitest's default `include` doesn't match,
@@ -124,9 +127,9 @@ Each test runs in two projects: **desktop** (Chromium, 1280×800) and
 | File | Cases |
 |---|---|
 | `login.e2e.ts` | An unknown username switches to registering; registering lands on the timeline. Log in as an existing user. Registering with an email that's taken shows the API's message. Field errors for a blank username and a bad email. Log out returns to login. `/entries/new` while logged out goes to login. |
-| `log-entry.e2e.ts` | Save with only the three required fields. Save a full entry back-dated two days. Add a person inline from the picker. Two people with the same name both save (the second gets the `-2` slug). Missing required fields show errors and nothing saves. |
+| `log-entry.e2e.ts` | Save with only the three required fields. Save a full entry back-dated two days. Add a person inline from the picker. Two people whose names slug the same ("Jordan Lee", "Jordan-Lee") both save, the second as `-2`. Missing required fields show errors and nothing saves. |
 | `timeline.e2e.ts` | Newest first by `occurredAt`. "Logged 2 days later" and "needs details" badges. Each filter (person, context, category, date range, text) and two combined; "Clear filters". Empty state. Delete: cancel keeps the entry, confirm removes it and it stays gone after reload. An entry with `<script>` in it renders as text and opens no dialog. An entry with unreadable `data` shows the "couldn't be read" notice. |
-| Every screen | No horizontal scrolling at phone width. An axe scan (see below). |
+| `screens.e2e.ts` | Each screen, in light and dark: no horizontal scrolling, an axe scan (see below), and a screenshot. |
 
 **Accessibility:** each screen gets an `@axe-core/playwright` scan. In
 [U1](#u1-playwright-on-the-current-ui) it only reports, to record a
@@ -135,7 +138,7 @@ have no `serious` or `critical` violations.
 
 ### 3.5 Screenshots
 
-`screenshots.e2e.ts` saves full-page captures of each screen at desktop
+`screens.e2e.ts` saves full-page captures of each screen at desktop
 and phone, in light and dark (`colorScheme`), with fixed seeded data.
 They go to a git-ignored folder and to the CI artifact. They aren't
 compared automatically ([Q5](#q5)); they're how the candidates in
@@ -250,7 +253,7 @@ working, under the main plan's
 
 | Phase | Adds | Status |
 |---|---|---|
-| [U1. Playwright on the current UI](#u1-playwright-on-the-current-ui) | The throwaway stack, the suite, CI | Not started |
+| [U1. Playwright on the current UI](#u1-playwright-on-the-current-ui) | The throwaway stack, the suite, CI | Implemented, CI run pending |
 | [U2. Styling evaluation](#u2-styling-evaluation) | Spike B (then C if needed), decision | Not started |
 | [U3. Design foundation](#u3-design-foundation) | Tokens, shell, shared components, Login | Not started |
 | [U4. Restyle the timeline and log entry](#u4-restyle-the-timeline-and-log-entry) | The remaining screens | Not started |
@@ -282,6 +285,14 @@ a real browser, before any styling changes.
 
 **Done when:** the suite is green locally and in CI, and the axe baseline
 is recorded in the PR.
+
+**Results (2026-12-22):** 21 tests, 42 runs across the two projects, in
+about 20 seconds once the stack is up. Checks 1–3 pass. Check 2 found a
+gap first: the search test typed lowercase, so it passed with the query
+no longer lowercased. It now types mixed case. Axe baseline: no
+violations of any impact on Login, Timeline or Log entry, at either width,
+in light or dark (axe was confirmed to report a planted missing-alt
+image).
 
 ---
 

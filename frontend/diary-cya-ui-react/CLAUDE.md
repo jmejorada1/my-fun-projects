@@ -19,7 +19,14 @@ npm run build                # tsc -b, then vite build into dist/
 npx vitest run [file]        # tests once; `npm test` watches
 npm run test:coverage        # what the quality gate runs (Cobertura in coverage/)
 npx prettier --check .
+npx playwright install chromium   # once, for the Playwright tests
 ```
+
+Playwright runs through `../../scripts/quality/e2e-diary-react.sh [--keep]
+[playwright args]` from the repo root. It starts a throwaway Compose project
+(`my-fun-projects-e2e`: UI 14300, API 18080, its own volume), runs
+`playwright test`, and removes the stack. Reports and screenshots go in
+`e2e-output/`.
 
 In the Docker stack the app is the `diary-ui-react` service on
 `DIARY_REACT_UI_PORT` (4300); `./scripts/docker-reload.sh diary-react`
@@ -47,6 +54,15 @@ a missing file.
   `src/test/fetch.ts` rather than mocking the `api/` modules, so the
   request helper is exercised too. `src/test/setup.ts` logs out and
   clears `localStorage` after every test.
+- Playwright tests are `e2e/*.e2e.ts` (a name Vitest doesn't pick up),
+  one file per screen, each run at desktop and phone width. Find elements
+  by role and label only, never by CSS class, so a restyle doesn't break
+  them. Seed setup that isn't under test through `e2e/support/api.ts`.
+  Every test gets its own user from the `api` fixture, and its people get
+  a `uniqueName`, since people are shared by the whole domain.
+- Never point Playwright at the real stack: test users and people would
+  sit next to real ones. `e2e/support/env.ts` refuses the real stack's
+  ports.
 
 ## Layout
 
@@ -65,6 +81,10 @@ a missing file.
   it as a plain `.ts` module (`log-entry/entry-form.ts`). `shared/`: the
   header and the person picker.
 - `test/`: fetch stubs and fixtures for specs.
+
+`e2e/` (outside `src/`, type-checked by `tsconfig.e2e.json`): the
+Playwright tests, with fixtures, API seeding and the per-screen checks
+(no horizontal scroll, axe, screenshots) in `e2e/support/`.
 
 `diary/` holds the diary logic copied from the Angular diary's
 `src/app/diary/` with its tests (spec

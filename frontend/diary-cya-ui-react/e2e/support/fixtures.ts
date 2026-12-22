@@ -1,0 +1,51 @@
+import { type Locator, type Page, test as base, expect } from '@playwright/test';
+import type { DiaryUser } from '../../src/core/session.ts';
+import type { Person } from '../../src/diary/timeline.ts';
+import { DiaryApi } from './api.ts';
+
+/** Every test gets its own user, so tests can run in parallel. */
+export const test = base.extend<{ api: DiaryApi }>({
+  api: async ({ request }, use) => {
+    await use(await DiaryApi.registerUser(request));
+  },
+});
+
+export { expect };
+
+export async function signIn(page: Page, user: DiaryUser): Promise<void> {
+  await page.goto('/login');
+  await page.getByLabel('Username').fill(user.username);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { name: 'Timeline' })).toBeVisible();
+}
+
+export function entryCards(page: Page): Locator {
+  return page.getByRole('article');
+}
+
+export function entryCard(page: Page, bodyText: string): Locator {
+  return entryCards(page).filter({ hasText: bodyText });
+}
+
+/** Clicks Delete on the card and answers the warning. The one place that knows how it asks. */
+export async function confirmDelete(card: Locator, accept: boolean): Promise<void> {
+  card.page().once('dialog', (dialog) => (accept ? dialog.accept() : dialog.dismiss()));
+  await card.getByRole('button', { name: 'Delete' }).click();
+}
+
+/** Picks an existing person in the picker whose input has this label. */
+export async function pickPerson(page: Page, label: string, person: Person): Promise<void> {
+  await page.getByLabel(label, { exact: true }).fill(person.displayName);
+  await page
+    .getByRole('button', { name: `${person.displayName} ${person.context.displayName}` })
+    .click();
+}
+
+/** `YYYY-MM-DDTHH:mm` in UTC, the config's browser timezone, for a datetime-local input. */
+export function dateTimeInput(date: Date): string {
+  return date.toISOString().slice(0, 16);
+}
+
+export function daysAgo(days: number, extraHours = 0): Date {
+  return new Date(Date.now() - (days * 24 + extraHours) * 60 * 60 * 1000);
+}

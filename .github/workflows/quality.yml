@@ -63,6 +63,51 @@ jobs:
           include-hidden-files: true # .quality/ is a dot-directory, skipped by default
           if-no-files-found: ignore
 
+  # Not a required check until the look-and-feel plan's U4 merges (its Q4).
+  e2e-diary-react:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # to diff against the base branch
+      - name: Check for changes the tests cover
+        id: changes
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          covered='^(frontend/diary-cya-ui-react/|backend/posts/|docker-compose\.yml$|scripts/quality/e2e-diary-react\.sh$|\.github/workflows/quality\.yml$)'
+          if git diff --name-only "origin/$BASE_REF...HEAD" | grep -qE "$covered"; then
+            echo "run=true" >>"$GITHUB_OUTPUT"
+          else
+            echo "run=false" >>"$GITHUB_OUTPUT"
+            echo "No changes to the React diary, posts or compose: Playwright skipped." >>"$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/setup-node@v7
+        if: steps.changes.outputs.run == 'true'
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/diary-cya-ui-react/package-lock.json
+      - name: Install diary UI dependencies
+        if: steps.changes.outputs.run == 'true'
+        run: npm ci
+        working-directory: frontend/diary-cya-ui-react
+      - name: Install Chromium
+        if: steps.changes.outputs.run == 'true'
+        run: npx playwright install --with-deps chromium
+        working-directory: frontend/diary-cya-ui-react
+      - name: Playwright tests (throwaway stack)
+        if: steps.changes.outputs.run == 'true'
+        run: ./scripts/quality/e2e-diary-react.sh
+      - uses: actions/upload-artifact@v7
+        if: always() && steps.changes.outputs.run == 'true'
+        with:
+          name: e2e-diary-react
+          path: frontend/diary-cya-ui-react/e2e-output/
+          if-no-files-found: ignore
+
   hook-tests:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
