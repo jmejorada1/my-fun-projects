@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -40,10 +40,9 @@ const sentBody = (fetchMock: ReturnType<typeof stubFetch>, n: number) =>
 
 /** Types into a picker and picks the first match. */
 async function pick(user: UserEvent, label: string, name: string) {
-  const input = screen.getByLabelText(label);
+  const input = screen.getByRole('textbox', { name: label });
   await user.type(input, name);
-  const matches = input.parentElement as HTMLElement;
-  await user.click(within(matches).getByRole('button', { name: new RegExp(name) }));
+  await user.click(await screen.findByRole('option', { name: new RegExp(name) }));
 }
 
 describe('LogEntryPage', () => {
@@ -163,12 +162,12 @@ describe('LogEntryPage', () => {
     await pick(user, 'Others involved', 'Sam');
 
     await user.type(screen.getByLabelText('Witnesses'), 'a');
-    const witnesses = screen.getByLabelText('Witnesses').parentElement as HTMLElement;
-    expect(within(witnesses).queryByRole('button', { name: /Alex|Sam/ })).not.toBeInTheDocument();
-    expect(within(witnesses).getByRole('button', { name: /Jo Park/ })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /Alex|Sam/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /Jo Park/ })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Remove Sam Ortiz' }));
-    expect(within(witnesses).getByRole('button', { name: /Sam/ })).toBeInTheDocument();
+    await user.type(screen.getByRole('textbox', { name: 'Witnesses' }), 'm');
+    expect(await screen.findByRole('option', { name: /Sam/ })).toBeInTheDocument();
   });
 
   it('only asks who told me for a secondhand entry, and drops it otherwise', async () => {
@@ -308,9 +307,10 @@ describe('LogEntryPage', () => {
     );
     const user = userEvent.setup();
 
-    await user.type(screen.getByLabelText('Who did it'), '<img');
+    const picker = screen.getByRole('textbox', { name: 'Who did it' });
+    await user.type(picker, '<img');
 
-    expect(await screen.findByRole('button', { name: `${markup} Work` })).toBeInTheDocument();
+    expect(await screen.findByRole('option', { name: markup })).toBeInTheDocument();
     expect(document.querySelector('img')).toBeNull();
   });
 });

@@ -1,5 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { setCurrentUser } from '../../core/session';
@@ -14,7 +14,7 @@ import {
   pageResponse,
   postJson,
 } from '../../test/fixtures';
-import { DELETE_WARNING, TimelinePage } from './TimelinePage';
+import { DELETE_TITLE, DELETE_WARNING, TimelinePage } from './TimelinePage';
 
 const alexChat = diaryEntry(
   { id: 1, bodyText: 'Dismissed my design in standup', createdAt: '2026-11-10T12:00:00Z' },
@@ -48,6 +48,11 @@ const bodies = () =>
     .queryAllByRole('article')
     .map((card) => within(card).getByText(/./, { selector: 'p' }).textContent);
 const cardFor = (text: string) => screen.getByText(text).closest('article') as HTMLElement;
+
+async function confirmDelete(user: UserEvent, text: string) {
+  await user.click(within(cardFor(text)).getByRole('button', { name: 'Delete' }));
+  await user.click(screen.getByRole('button', { name: 'Delete entry' }));
+}
 
 describe('TimelinePage', () => {
   beforeEach(() => {
@@ -142,14 +147,16 @@ describe('TimelinePage', () => {
   });
 
   it('deletes an entry after the warning', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     const { user, fetchMock } = renderTimeline(undefined, new Response(null, { status: 204 }));
     await screen.findByText('Fine dinner');
 
     await user.click(within(cardFor('Fine dinner')).getByRole('button', { name: 'Delete' }));
-
-    expect(confirm).toHaveBeenCalledWith(DELETE_WARNING);
+    const dialog = screen.getByRole('alertdialog', { name: DELETE_TITLE });
+    expect(dialog).toHaveTextContent(DELETE_WARNING);
     expect(DELETE_WARNING).toMatch(/weaker evidence/);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    await user.click(within(dialog).getByRole('button', { name: 'Delete entry' }));
+
     await vi.waitFor(() => expect(screen.queryByText('Fine dinner')).not.toBeInTheDocument());
     const { url, init } = fetchCall(fetchMock, 3);
     expect(url).toMatch(/\/posts\/3$/);
@@ -158,22 +165,22 @@ describe('TimelinePage', () => {
   });
 
   it('keeps the entry when the warning is declined', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(false);
     const { user, fetchMock } = renderTimeline();
     await screen.findByText('Fine dinner');
 
     await user.click(within(cardFor('Fine dinner')).getByRole('button', { name: 'Delete' }));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
 
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(screen.getByText('Fine dinner')).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
   it('shows why a delete failed and keeps the entry', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     const { user } = renderTimeline(undefined, jsonResponse({ detail: 'Not your post' }, 403));
     await screen.findByText('Fine dinner');
 
-    await user.click(within(cardFor('Fine dinner')).getByRole('button', { name: 'Delete' }));
+    await confirmDelete(user, 'Fine dinner');
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Not your post');
     expect(screen.getByText('Fine dinner')).toBeInTheDocument();
@@ -181,17 +188,17 @@ describe('TimelinePage', () => {
   });
 
   it('shows "Deleting…" and ignores other deletes while one runs', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     let respond: (response: Response) => void = () => {};
     const { user, fetchMock } = renderTimeline();
     fetchMock.mockReturnValueOnce(new Promise((resolve) => (respond = resolve)));
     await screen.findByText('Fine dinner');
 
-    await user.click(within(cardFor('Fine dinner')).getByRole('button', { name: 'Delete' }));
+    await confirmDelete(user, 'Fine dinner');
     expect(
       within(cardFor('Fine dinner')).getByRole('button', { name: 'Deleting…' }),
     ).toBeDisabled();
     await user.click(within(cardFor('Shouted at me')).getByRole('button', { name: 'Delete' }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
 
     respond(new Response(null, { status: 204 }));
     await vi.waitFor(() => expect(screen.queryByText('Fine dinner')).not.toBeInTheDocument());

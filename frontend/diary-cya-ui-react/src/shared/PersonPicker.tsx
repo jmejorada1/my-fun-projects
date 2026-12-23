@@ -1,11 +1,21 @@
 import { useState } from 'react';
+import {
+  Autocomplete,
+  Input,
+  Label,
+  ListBox,
+  ListBoxItem,
+  Text,
+  TextField,
+} from 'react-aria-components';
 import { messageOf } from '../core/http';
 import type { Context, Person } from '../diary/timeline';
 import { isNewName, matchPeople } from './person-search';
+import { Button } from './ui/Button';
 import styles from './PersonPicker.module.css';
 
 interface PersonPickerProps {
-  inputId: string;
+  label: string;
   people: Person[];
   contexts: Context[];
   /** People already chosen elsewhere, left out of the matches. */
@@ -17,7 +27,7 @@ interface PersonPickerProps {
 
 /** Finds a person by name, or adds one inline with a context. */
 export function PersonPicker({
-  inputId,
+  label,
   people,
   contexts,
   exclude,
@@ -58,27 +68,34 @@ export function PersonPicker({
 
   return (
     <div className={styles.picker}>
-      <input
-        id={inputId}
-        type="text"
-        placeholder="Type a name"
-        autoComplete="off"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-      />
-
-      {matches.length > 0 && (
-        <ul className={styles.matches}>
-          {matches.map((person) => (
-            <li key={person.id}>
-              <button type="button" onClick={() => choose(person)}>
-                {person.displayName}{' '}
-                <span className={styles.context}>{person.context.displayName}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <Autocomplete inputValue={query} onInputChange={setQuery}>
+        <TextField className={styles.field}>
+          <Label className={styles.label}>{label}</Label>
+          <Input className={styles.input} placeholder="Type a name" />
+        </TextField>
+        {matches.length > 0 && (
+          <ListBox
+            className={styles.matches}
+            aria-label={`People matching “${name}”`}
+            items={matches}
+            onAction={(key) => {
+              const person = matches.find((p) => p.id === key);
+              if (person) {
+                choose(person);
+              }
+            }}
+          >
+            {(person: Person) => (
+              <ListBoxItem id={person.id} textValue={person.displayName} className={styles.option}>
+                <Text slot="label">{person.displayName}</Text>
+                <Text slot="description" className={styles.context}>
+                  {person.context.displayName}
+                </Text>
+              </ListBoxItem>
+            )}
+          </ListBox>
+        )}
+      </Autocomplete>
 
       {isNewName(people, query) && (
         <div className={styles.add}>
@@ -95,9 +112,9 @@ export function PersonPicker({
               </option>
             ))}
           </select>
-          <button type="button" onClick={add} disabled={adding}>
+          <Button onClick={add} disabled={adding}>
             {adding ? 'Adding…' : 'Add'}
-          </button>
+          </Button>
         </div>
       )}
 
