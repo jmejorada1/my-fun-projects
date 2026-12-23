@@ -19,9 +19,10 @@ A second, private app reuses the same API: the **CYA diary** (domain
 `diary/cya`), a personal record of incidents with people and how I
 responded. The React version is the main UI and is being built in
 phases from [its spec](docs/specs/diary-cya-ui-react/spec.md) and
-[plan](docs/specs/diary-cya-ui-react/implementation-plan.md), paused
-after Phase 4 for a
-[look and feel and Playwright plan](docs/specs/diary-cya-ui-react-look-and-feel/plan.md). An Angular
+[plan](docs/specs/diary-cya-ui-react/implementation-plan.md). Phase 5 is
+next, after a
+[look and feel and Playwright plan](docs/specs/diary-cya-ui-react-look-and-feel/plan.md)
+that followed Phase 4. An Angular
 version ([spec](docs/specs/diary-cya-ui-angular/spec.md)) is paused at
 its plan Phase 4. The diary will hold real data, so it runs on Docker
 Compose only, never on Kubernetes.
@@ -100,7 +101,7 @@ does, tell the user and wait. Don't relaunch it yourself.
 - `./scripts/quality/e2e-diary-react.sh [--keep] [playwright args]`: the React
   diary's Playwright tests, on a throwaway Compose project with its own
   ports and volume, so they never touch real data. CI runs it on PRs that
-  touch the diary, `posts` or compose; it isn't a required check yet.
+  touch the diary, `posts` or compose, and it's a required check on `main`.
 - `./scripts/quality/mutation-report.sh [--all]`: report-only mutation testing
   (PIT, Stryker) of changed files. Local and pipeline only, not CI.
 - `/feature-pipeline <requirements-file>` runs spec → implement+tests →

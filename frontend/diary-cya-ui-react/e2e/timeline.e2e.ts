@@ -7,6 +7,8 @@ import {
   entryCard,
   entryCards,
   expect,
+  filtersToggle,
+  showFilters,
   signIn,
   test,
 } from './support/fixtures.ts';
@@ -53,6 +55,7 @@ test('each filter narrows the list, filters combine, and Clear filters resets', 
 }) => {
   const { alex, sam, a, b, c } = await seedThreeEntries(api);
   await signIn(page, api.user);
+  await showFilters(page);
   const filters = page.getByRole('form', { name: 'Filter entries' });
   const clear = () => filters.getByRole('button', { name: 'Clear filters' }).click();
 
@@ -89,6 +92,28 @@ test('each filter narrows the list, filters combine, and Clear filters resets', 
   await expect(filters.getByRole('button', { name: 'Clear filters' })).toHaveCount(0);
 });
 
+test('at phone width the filters fold away behind a toggle that counts them', async ({
+  page,
+  api,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'only phone width folds the filters');
+  const { sam } = await seedThreeEntries(api);
+  await signIn(page, api.user);
+  const toggle = filtersToggle(page);
+  const person = page.getByRole('combobox', { name: 'Person' });
+
+  await expect(person).toBeHidden();
+  await toggle.click();
+  await person.selectOption({ label: sam.displayName });
+  await toggle.click();
+
+  await expect(person).toBeHidden();
+  await expect(toggle).toHaveText('Filters (1)');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByRole('button', { name: 'Clear filters' })).toBeVisible();
+  await expect(page.getByRole('status')).toHaveText('Showing 2 of 3 entries.');
+});
+
 test('shows "logged N days later" and "needs details" only where they apply', async ({
   page,
   api,
@@ -113,7 +138,7 @@ test('shows "logged N days later" and "needs details" only where they apply', as
 
 test('an empty diary links to logging the first entry', async ({ page, api }) => {
   await signIn(page, api.user);
-  await expect(page.getByText('No entries yet.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'No entries yet' })).toBeVisible();
   await page.getByRole('link', { name: 'Log the first one.' }).click();
   await expect(page.getByRole('heading', { name: 'Log an entry' })).toBeVisible();
 });
@@ -134,7 +159,7 @@ test('delete warns first: cancel keeps the entry, confirm removes it for good', 
   await confirmDelete(card, true);
   await expect(card).toHaveCount(0);
   await page.reload();
-  await expect(page.getByText('No entries yet.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'No entries yet' })).toBeVisible();
   expect(await api.postCount()).toBe(0);
 });
 
