@@ -283,16 +283,15 @@ Token values, as tried in the spike (`src/index.css`):
 
 ### 4.4 U2 results
 
-Spike B, on the throwaway branch
-[`react-diary-u2-spike-rac`](https://github.com/jmejorada1/my-fun-projects/tree/react-diary-u2-spike-rac),
-judged on 2026-12-22 against `main` at `da9494b`. It used
+Spike B, built on the branch `react-diary-u2-spike-rac` and then merged
+to `main` in [PR #41](https://github.com/jmejorada1/my-fun-projects/pull/41), judged on 2026-12-22 against `main` at `da9494b`. It used
 `react-aria-components` 1.23.0, which supports React 19. It restyled
 every screen, not only the three that [§4.1](#41-how-a-spike-is-judged)
 asks for, so that Login and the header weren't left looking out of place
 in the screenshots. It added Button and
-ConfirmDialog in `src/shared/ui/`. Screenshots of `main` and the spike
-are on that branch, in
-[`u2-spike-screenshots/`](https://github.com/jmejorada1/my-fun-projects/tree/react-diary-u2-spike-rac/docs/specs/diary-cya-ui-react-look-and-feel/u2-spike-screenshots).
+ConfirmDialog in `src/shared/ui/`. Screenshots of `main` before
+the spike and of the spike are in
+[`u2-spike-screenshots/`](u2-spike-screenshots/).
 
 | # | Criterion | Result |
 |---|---|---|
@@ -324,9 +323,11 @@ are on that branch, in
 
 **Decision:** B goes ahead to U3. It passes 2, 3 and 6, and the
 screenshots look right after one design pass, so C isn't spiked
-([§4.1](#41-how-a-spike-is-judged)). The spike's tokens, Button,
-ConfirmDialog and picker are the starting point for U3 and U4. They are
-rebuilt there with their own specs, not merged from the spike.
+([§4.1](#41-how-a-spike-is-judged)). The spike was meant to stay on its
+branch, but it was merged in [PR #41](https://github.com/jmejorada1/my-fun-projects/pull/41) and is kept on `main`. U3 and U4
+finish its code, adding the specs and components it lacks, instead of
+rebuilding it ([U3](#u3-design-foundation),
+[U4](#u4-restyle-the-timeline-and-log-entry)).
 
 ## 5. Phases
 
@@ -337,9 +338,9 @@ working, under the main plan's
 | Phase | Adds | Status |
 |---|---|---|
 | [U1. Playwright on the current UI](#u1-playwright-on-the-current-ui) | The throwaway stack, the suite, CI | Done (PR #39) |
-| [U2. Styling evaluation](#u2-styling-evaluation) | Spike B (then C if needed), decision | Done: B chosen, signed off 2026-12-22 |
-| [U3. Design foundation](#u3-design-foundation) | Tokens, shell, shared components, Login | Not started |
-| [U4. Restyle the timeline and log entry](#u4-restyle-the-timeline-and-log-entry) | The remaining screens | Not started |
+| [U2. Styling evaluation](#u2-styling-evaluation) | Spike B (then C if needed), decision | Done: B chosen, signed off 2026-12-22 (PR #40; spike merged in PR #41) |
+| [U3. Design foundation](#u3-design-foundation) | Tokens, shell, shared components, Login | Partly done by the spike |
+| [U4. Restyle the timeline and log entry](#u4-restyle-the-timeline-and-log-entry) | The remaining screens | Partly done by the spike |
 
 ---
 
@@ -387,7 +388,8 @@ image).
 
 - A throwaway branch for B, judged as in
   [§4.1](#41-how-a-spike-is-judged); one for C only if B falls short.
-  Spike branches aren't merged.
+  Spike branches aren't merged. B's was, in [PR #41](https://github.com/jmejorada1/my-fun-projects/pull/41)
+  ([§4.4](#44-u2-results)).
 - The design direction from [Q2](#q2) (calm, like a private journal; no
   reference app), written into this plan as a short list of principles
   and the token values, before the spike starts.
@@ -404,6 +406,11 @@ image).
 
 **Goal:** the shared pieces every screen uses, in the chosen approach,
 proven on the Login screen.
+
+**Already on `main` from the spike** ([PR #41](https://github.com/jmejorada1/my-fun-projects/pull/41)): the tokens and
+`:focus-visible` styles in `src/index.css`, the header and page width,
+Button and ConfirmDialog in `src/shared/ui/`, and Login restyled. U3
+does the rest of the list below and checks what's there against it.
 
 **Changes**
 
@@ -437,6 +444,13 @@ components are ready for U4.
 ### U4. Restyle the timeline and log entry
 
 **Goal:** every screen uses the new look.
+
+**Already on `main` from the spike** ([PR #41](https://github.com/jmejorada1/my-fun-projects/pull/41)): both screens
+restyled, the entry cards, the person picker as an `Autocomplete`
+([§4.4](#44-u2-results)), Delete through ConfirmDialog with the
+`confirmDelete` helper changed, and `e2e/keyboard.e2e.ts`. U4 still adds
+the filter bar that folds away at phone width and the styled empty and
+loading states, and moves both screens onto the U3 components.
 
 **Changes**
 
