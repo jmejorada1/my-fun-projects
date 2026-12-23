@@ -3,12 +3,14 @@ package com.jp.projects.posts.web;
 import com.jp.projects.posts.dto.post.PostCreateRequest;
 import com.jp.projects.posts.dto.post.PostCreateResponse;
 import com.jp.projects.posts.dto.post.PostResponse;
+import com.jp.projects.posts.dto.post.PostRevisionResponse;
 import com.jp.projects.posts.dto.post.PostUpdateRequest;
 import com.jp.projects.posts.dto.post.ReplyCreateRequest;
 import com.jp.projects.posts.dto.post.TopLevelPostCreateRequest;
 import com.jp.projects.posts.service.DomainRef;
 import com.jp.projects.posts.service.PostService;
 import jakarta.validation.Valid;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -83,7 +85,12 @@ public class PostController {
     @PatchMapping("/posts/{postId}")
     public PostResponse update(@PathVariable Long postId, @Valid @RequestBody PostUpdateRequest request,
                                 @CurrentDomain DomainRef domain) {
-        return postService.updatePostText(postId, request, domain);
+        return postService.update(postId, request, domain);
+    }
+
+    @GetMapping("/posts/{postId}/revisions")
+    public List<PostRevisionResponse> listRevisions(@PathVariable Long postId, @CurrentDomain DomainRef domain) {
+        return postService.listRevisions(postId, domain);
     }
 
     @DeleteMapping("/posts/{postId}")

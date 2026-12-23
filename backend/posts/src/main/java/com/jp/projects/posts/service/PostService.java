@@ -3,6 +3,7 @@ package com.jp.projects.posts.service;
 import com.jp.projects.posts.dto.post.PostCreateRequest;
 import com.jp.projects.posts.dto.post.PostCreateResponse;
 import com.jp.projects.posts.dto.post.PostResponse;
+import com.jp.projects.posts.dto.post.PostRevisionResponse;
 import com.jp.projects.posts.dto.post.PostUpdateRequest;
 import com.jp.projects.posts.dto.post.ReplyCreateRequest;
 import com.jp.projects.posts.dto.post.TopLevelPostCreateRequest;
@@ -10,18 +11,22 @@ import com.jp.projects.posts.dto.postflag.PostFlagCreateRequest;
 import com.jp.projects.posts.dto.postflag.PostFlagResponse;
 import com.jp.projects.posts.entity.AppUser;
 import com.jp.projects.posts.entity.Post;
+import com.jp.projects.posts.entity.PostRevision;
 import com.jp.projects.posts.entity.Resource;
 import com.jp.projects.posts.exception.ForbiddenOperationException;
 import com.jp.projects.posts.exception.InvalidRequestException;
 import com.jp.projects.posts.exception.NotFoundException;
 import com.jp.projects.posts.mapper.PostFlagMapper;
 import com.jp.projects.posts.mapper.PostMapper;
+import com.jp.projects.posts.mapper.PostRevisionMapper;
 import com.jp.projects.posts.repository.AppUserRepository;
 import com.jp.projects.posts.repository.PostFlagRepository;
 import com.jp.projects.posts.repository.PostRepository;
+import com.jp.projects.posts.repository.PostRevisionRepository;
 import com.jp.projects.posts.repository.ResourceRepository;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -41,6 +46,8 @@ public class PostService {
     private final PostFlagRepository postFlagRepository;
     private final PostMapper postMapper;
     private final PostFlagMapper postFlagMapper;
+    private final PostRevisionRepository postRevisionRepository;
+    private final PostRevisionMapper postRevisionMapper;
 
     /**
      * Creates a reply when {@code parentPostId} is set, taking the parent's resource and ignoring
@@ -183,13 +190,45 @@ public class PostService {
                 resourceDisplayNameById.get(post.getResourceId())));
     }
 
+    /**
+     * Applies an edit. If it changes {@code bodyText} or {@code data}, the current version is first
+     * copied to {@code post_revision} and {@code revision} goes up by one; otherwise nothing is
+     * recorded (design-spec.md decision #13).
+     */
     @Transactional
-    public PostResponse updatePostText(Long postId, PostUpdateRequest request, DomainRef domain) {
+    public PostResponse update(Long postId, PostUpdateRequest request, DomainRef domain) {
         Post post = getActive(postId, domain.id());
         requireOwner(post, request.userId());
-        // No edit history is kept (design-spec.md §5).
+        Map<String, Object> data = request.data() == null ? post.getData() : request.data();
+        if (post.getBodyText().equals(request.bodyText()) && Objects.equals(post.getData(), data)) {
+            return postMapper.toResponse(post);
+        }
+        postRevisionRepository.save(revisionOf(post));
         post.setBodyText(request.bodyText());
-        return postMapper.toResponse(post);
+        post.setData(data);
+        post.setRevision(post.getRevision() + 1);
+        // Flushed so the response carries the new updatedAt, which auditing sets on flush.
+        return postMapper.toResponse(postRepository.saveAndFlush(post));
+    }
+
+    /** Earlier versions, newest first. The current version is the post itself. */
+    public List<PostRevisionResponse> listRevisions(Long postId, DomainRef domain) {
+        Long domainId = domain.id();
+        getActive(postId, domainId);
+        return postRevisionRepository.findByPostIdAndDomainIdOrderByRevisionNumberDesc(postId, domainId).stream()
+                .map(postRevisionMapper::toResponse)
+                .toList();
+    }
+
+    private static PostRevision revisionOf(Post post) {
+        return PostRevision.builder()
+                .postId(post.getId())
+                .domainId(post.getDomainId())
+                .revisionNumber(post.getRevision())
+                .bodyText(post.getBodyText())
+                .data(post.getData())
+                .createdAt(post.getUpdatedAt())
+                .build();
     }
 
     @Transactional

@@ -1,10 +1,13 @@
 import type { Page } from '@playwright/test';
 import { uniqueName } from './support/api.ts';
 import {
+  beforeValue,
   dateTimeInput,
   daysAgo,
+  earlierVersions,
   entryCard,
   expect,
+  openEntry,
   pickPerson,
   signIn,
   test,
@@ -141,4 +144,53 @@ test('missing required fields show errors and nothing saves', async ({ page, api
   await expect(page.getByText('Enter when it happened.')).toBeVisible();
   await expect(page).toHaveURL(/\/entries\/new$/);
   expect(await api.postCount()).toBe(0);
+});
+
+test('edits an entry and keeps the earlier version', async ({ page, api }) => {
+  const person = await api.createPerson(uniqueName('Edit Eli'));
+  const body = uniqueName('Ignored my question');
+  const { id } = await api.createEntry(person, body, {
+    occurredAt: daysAgo(1).toISOString(),
+    severity: 2,
+  });
+  await signIn(page, api.user);
+  await openEntry(page, body);
+  await page.getByRole('link', { name: 'Edit entry' }).click();
+  await expect(page.getByRole('heading', { name: 'Edit entry' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Change', exact: true })).toHaveCount(0);
+
+  const edited = `${body}, in front of everyone`;
+  await page.getByLabel('What happened, as facts').fill(edited);
+  await page.getByRole('radiogroup', { name: 'Severity' }).getByLabel('4', { exact: true }).check();
+  await page.getByRole('button', { name: 'Save changes' }).click();
+
+  await expect(page.getByRole('heading', { name: 'History' })).toBeVisible();
+  await expect(page.getByRole('article').first().getByText(edited)).toBeVisible();
+  await expect(earlierVersions(page)).toHaveCount(1);
+  const version = earlierVersions(page).first();
+  await expect(beforeValue(version)).toHaveText(`Before ${body}`);
+  await expect(version.getByText('2/5')).toBeVisible();
+  await expect(version.getByText('4/5')).toBeVisible();
+  expect(await api.revisionCount(id)).toBe(1);
+});
+
+test('saving an edit without changes records no new version', async ({ page, api }) => {
+  const person = await api.createPerson(uniqueName('Same Sol'));
+  const body = uniqueName('Nothing to change');
+  // Seconds and a UTC offset, which the minute-precision input can't show.
+  const { id } = await api.createEntry(person, body, {
+    occurredAt: daysAgo(2, 5).toISOString(),
+    setting: 'email',
+    categories: ['overlooked'],
+    quotes: ['Not now.'],
+    impact: 'Waited a week',
+  });
+  await signIn(page, api.user);
+  await page.goto(`/entries/${id}/edit`);
+  await expect(page.getByLabel('What happened, as facts')).toHaveValue(body);
+
+  await page.getByRole('button', { name: 'Save changes' }).click();
+
+  await expect(page.getByText(/No edits yet/)).toBeVisible();
+  expect(await api.revisionCount(id)).toBe(0);
 });

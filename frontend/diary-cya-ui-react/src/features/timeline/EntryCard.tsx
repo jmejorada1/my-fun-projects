@@ -1,9 +1,23 @@
-import { CATEGORIES, SETTINGS, SEVERITIES, SOURCES, type Severity } from '../../diary/diary-schema';
+import { Link } from 'react-router';
+import { CATEGORIES, SETTINGS, SEVERITIES, type Severity } from '../../diary/diary-schema';
+import { type EntryFieldKey, entryFields, formatDateTime } from '../../diary/entry-fields';
 import { type DiaryEntry, type Person, daysLate, needsDetails } from '../../diary/timeline';
-import { Button } from '../../shared/ui/Button';
+import { EntryFieldList } from '../../shared/EntryFieldList';
+import { Button, buttonClassName } from '../../shared/ui/Button';
 import { Chip } from '../../shared/ui/Chip';
 import text from '../../shared/ui/Text.module.css';
 import styles from './EntryCard.module.css';
+
+/** What "More" shows: everything the card's header and tags don't. */
+const MORE_FIELDS = new Set<EntryFieldKey>([
+  'source',
+  'involvedIds',
+  'witnessIds',
+  'quotes',
+  'actionableFeedback',
+  'impact',
+  'feelings',
+]);
 
 interface EntryCardProps {
   entry: DiaryEntry;
@@ -17,18 +31,7 @@ export function EntryCard({ entry, people, deleting, onDelete }: EntryCardProps)
   const name = (id: number) => people.get(id)?.displayName ?? `Unknown person #${id}`;
   const person = people.get(entry.personId);
   const late = daysLate(entry);
-  const toldBy = data.toldById ? name(data.toldById) : null;
-  const feedback =
-    data.actionableFeedback === undefined ? null : data.actionableFeedback ? 'Yes' : 'No';
-  const hasMore = Boolean(
-    data.source ||
-    data.involvedIds.length ||
-    data.witnessIds.length ||
-    data.quotes.length ||
-    feedback ||
-    data.impact ||
-    data.feelings,
-  );
+  const more = entryFields(entry, name).filter((f) => MORE_FIELDS.has(f.key));
 
   return (
     <article className={styles.card}>
@@ -48,6 +51,11 @@ export function EntryCard({ entry, people, deleting, onDelete }: EntryCardProps)
           {needsDetails(entry) && (
             <span className={`${styles.badge} ${styles.needsDetails}`}>needs details</span>
           )}
+          {entry.revision > 1 && (
+            <span className={styles.badge} title={`Last edited ${formatDateTime(entry.updatedAt)}`}>
+              edited
+            </span>
+          )}
         </div>
       </header>
 
@@ -64,66 +72,29 @@ export function EntryCard({ entry, people, deleting, onDelete }: EntryCardProps)
         </ul>
       )}
 
-      {hasMore && (
+      {more.length > 0 && (
         <details>
           <summary>More</summary>
-          <dl className={styles.details}>
-            {data.source && (
-              <>
-                <dt>How I know</dt>
-                <dd>
-                  {SOURCES[data.source]}
-                  {toldBy && ` (told by ${toldBy})`}
-                </dd>
-              </>
-            )}
-            {data.involvedIds.length > 0 && (
-              <>
-                <dt>Others involved</dt>
-                <dd>{data.involvedIds.map(name).join(', ')}</dd>
-              </>
-            )}
-            {data.witnessIds.length > 0 && (
-              <>
-                <dt>Witnesses</dt>
-                <dd>{data.witnessIds.map(name).join(', ')}</dd>
-              </>
-            )}
-            {data.quotes.length > 0 && (
-              <>
-                <dt>Exact words</dt>
-                {data.quotes.map((quote, i) => (
-                  <dd key={i}>“{quote}”</dd>
-                ))}
-              </>
-            )}
-            {feedback && (
-              <>
-                <dt>Actionable or positive feedback given</dt>
-                <dd>{feedback}</dd>
-              </>
-            )}
-            {data.impact && (
-              <>
-                <dt>Impact</dt>
-                <dd>{data.impact}</dd>
-              </>
-            )}
-            {data.feelings && (
-              <>
-                <dt>How it made me feel</dt>
-                <dd>{data.feelings}</dd>
-              </>
-            )}
-          </dl>
+          <div className={styles.more}>
+            <EntryFieldList fields={more} />
+          </div>
         </details>
       )}
 
       <footer className={styles.footer}>
         <span className={text.muted}>Recorded {formatDateTime(entry.createdAt)}</span>
-        <Button variant="quietDanger" disabled={deleting} onClick={() => onDelete(entry)}>
-          {deleting ? 'Deleting…' : 'Delete'}
-        </Button>
+        <span className={styles.actions}>
+          <Link
+            to={`/entries/${entry.id}`}
+            className={buttonClassName('quiet')}
+            aria-label={`Details: ${name(entry.personId)}, ${formatDateTime(entry.data.occurredAt)}`}
+          >
+            Details
+          </Link>
+          <Button variant="quietDanger" disabled={deleting} onClick={() => onDelete(entry)}>
+            {deleting ? 'Deleting…' : 'Delete'}
+          </Button>
+        </span>
       </footer>
     </article>
   );
@@ -141,8 +112,4 @@ function SeverityMeter({ level }: { level: Severity }) {
       Severity {level}/5
     </li>
   );
-}
-
-function formatDateTime(iso: string): string {
-  return new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 }

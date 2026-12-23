@@ -1,6 +1,6 @@
 import type { Page, TestInfo } from '@playwright/test';
 import { type DiaryApi, uniqueName } from './support/api.ts';
-import { daysAgo, expect, signIn, test } from './support/fixtures.ts';
+import { daysAgo, expect, openEntry, signIn, test } from './support/fixtures.ts';
 import {
   COLOR_SCHEMES,
   captureScreen,
@@ -58,4 +58,47 @@ test('log entry screen, every section open', async ({ page, api }, testInfo) => 
   await page.getByText('Effect on me', { exact: true }).click();
   await expect(page.getByLabel('How it made me feel')).toBeVisible();
   await checkScreen(page, testInfo, 'log-entry');
+});
+
+test('entry detail screen, with history', async ({ page, api }, testInfo) => {
+  const [person, witness] = await Promise.all([
+    api.createPerson(uniqueName('Alex Rivera')),
+    api.createPerson(uniqueName('Sam Okafor'), 'family'),
+  ]);
+  const occurredAt = daysAgo(2, 3).toISOString();
+  const body = 'Interrupted me three times while I presented the migration plan.';
+  const { id } = await api.createEntry(person, body, {
+    occurredAt,
+    setting: 'meeting',
+    categories: ['devalued'],
+    severity: 3,
+  });
+  await api.editEntry(id, body, {
+    occurredAt,
+    setting: 'meeting',
+    categories: ['devalued', 'hostile'],
+    severity: 4,
+    source: 'firsthand',
+    witnessIds: [witness.id],
+    quotes: ['We don’t have time for this.'],
+    feelings: 'Dismissed in front of the team.',
+  });
+  await signIn(page, api.user);
+  await openEntry(page, body);
+  await expect(page.getByRole('heading', { name: 'Version 1' })).toBeVisible();
+  await checkScreen(page, testInfo, 'entry-detail');
+});
+
+test('edit entry screen', async ({ page, api }, testInfo) => {
+  const person = await api.createPerson(uniqueName('Alex Rivera'));
+  const { id } = await api.createEntry(person, 'Took credit for my design in the demo.', {
+    occurredAt: daysAgo(1).toISOString(),
+    setting: 'meeting',
+    severity: 3,
+    impact: 'My manager thinks it was theirs.',
+  });
+  await signIn(page, api.user);
+  await page.goto(`/entries/${id}/edit`);
+  await expect(page.getByLabel('Impact on my work, career or wellbeing')).toBeVisible();
+  await checkScreen(page, testInfo, 'edit-entry');
 });

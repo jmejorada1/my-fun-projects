@@ -35,6 +35,8 @@ export function toEntries(posts: PostResponse[]): Pick<Diary, 'entries' | 'unrea
         personId: post.resourceId,
         bodyText: post.bodyText,
         createdAt: post.createdAt,
+        updatedAt: post.updatedAt,
+        revision: post.revision,
         data: parsed.entry,
       });
     } else if (parsed.status === 'unreadable') {

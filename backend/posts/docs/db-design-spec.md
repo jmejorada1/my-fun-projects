@@ -28,6 +28,7 @@ erDiagram
     RESOURCE ||--o{ POST : "is subject of"
     POST ||--o{ POST : "replies (parent_post_id)"
     POST ||--o{ POST_FLAG : "carries"
+    POST ||--o{ POST_REVISION : "keeps earlier versions"
     POST_TYPE ||--o{ POST_FLAG : classifies
     DOMAIN ||--o{ RESOURCE_CATEGORY : scopes
     DOMAIN ||--o{ POST_TYPE : scopes
@@ -87,6 +88,14 @@ Today the API attaches one flag per request: `POST /posts` takes a single
 `postTypeId`/`score`, and further flags go through
 `POST /posts/{postId}/flags` (see [Open Questions](#open-questions)).
 
+**`POST ||--o{ POST_REVISION : "keeps earlier versions"`**
+Editing a post that changes its `body_text` or `data` first copies the
+version being replaced into a `post_revision` row, numbered by the
+post's `revision` column, which then goes up by one. So a post at
+revision 3 has revisions 1 and 2 behind it, and nothing is lost by an
+edit. Each row records when its version became current and when it was
+replaced. Rows are only ever inserted.
+
 **`POST_TYPE ||--o{ POST_FLAG : classifies`**
 `post_type` is the second lookup table, holding each domain's flag
 categories: `racism`, `sexism`, `lgbtq-phobic` and `no-bigotry` for
@@ -101,15 +110,18 @@ same `post_id` and different `post_type_id`s.
 **`DOMAIN ||--o{ RESOURCE_CATEGORY : scopes`** (and likewise `POST_TYPE`,
 `APP_USER`)
 `domain` partitions the schema so unrelated taxonomies can share one
-database. Today it has two rows, `imdb/bigotry` and `imdb/standard`.
+database. Today it has four rows: `imdb`, `imdb/bigotry`, `imdb/standard`
+and `diary/cya`.
 
 - `resource_category`, `post_type` and `app_user` each point at one
   `domain` directly.
-- `resource`, `post` and `post_flag` **derive** their `domain_id`; they
+- `resource`, `post`, `post_flag` and `post_revision` **derive** their
+  `domain_id`; they
   can't choose it:
   - a resource's domain = its category's
   - a post's domain = its resource's = its author's
   - a flag's domain = its post's = its post type's
+  - a revision's domain = its post's
 
 Each rule is a composite FK against an `(id, domain_id)` pair on the
 parent, the same technique as the reply/resource constraint above, one

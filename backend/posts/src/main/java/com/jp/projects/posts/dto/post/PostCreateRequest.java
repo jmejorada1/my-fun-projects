@@ -1,5 +1,6 @@
 package com.jp.projects.posts.dto.post;
 
+import com.jp.projects.posts.validation.PostDataSize;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -14,5 +15,5 @@ public record PostCreateRequest(
         @NotBlank String bodyText,
         Long postTypeId,
         @Min(0) @Max(5) Integer score,          // 0 = neutral
-        Map<String, Object> data
+        @PostDataSize Map<String, Object> data
 ) {}

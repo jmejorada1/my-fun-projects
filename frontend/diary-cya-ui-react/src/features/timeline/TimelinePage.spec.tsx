@@ -231,6 +231,29 @@ describe('TimelinePage', () => {
     expect(more.getByText('Angry')).toBeInTheDocument();
   });
 
+  it('links each card to its entry', async () => {
+    renderTimeline();
+
+    await screen.findByText('Shouted at me');
+    const link = within(cardFor('Shouted at me')).getByRole('link', { name: /^Details/ });
+    expect(link).toHaveAttribute('href', '/entries/2');
+    expect(link).toHaveAccessibleName(expect.stringContaining(ALEX.displayName));
+  });
+
+  it('marks an edited entry, and only that one', async () => {
+    const edited = diaryEntry(
+      { id: 6, bodyText: 'Edited later', revision: 2, updatedAt: '2026-11-21T09:00:00Z' },
+      { setting: 'chat', categories: ['hostile'] },
+    );
+    renderTimeline([postJson(edited), postJson(alexChat)]);
+
+    await screen.findByText('Edited later');
+    expect(within(cardFor('Edited later')).getByText('edited')).toBeInTheDocument();
+    expect(
+      within(cardFor('Dismissed my design in standup')).queryByText('edited'),
+    ).not.toBeInTheDocument();
+  });
+
   it('has no "More" for an entry with nothing extra', async () => {
     renderTimeline([postJson(alexChat)]);
 

@@ -9,7 +9,8 @@ respond better next time. It runs on the posts API, under its own
 **Status:** in progress
 ([implementation plan](../../docs/specs/diary-cya-ui-react/implementation-plan.md)).
 You can log entries, find them on the timeline with filters and search,
-and delete them. Entries can't be edited yet. Before you log real
+open one to see every field, edit it, and delete it. Every edit keeps
+the version it replaced, in the entry's History. Before you log real
 incidents, work through [Using it for real](#using-it-for-real) and the
 plan's
 [real-use checkpoint](../../docs/specs/diary-cya-ui-react/implementation-plan.md#real-use-checkpoint).
@@ -82,9 +83,15 @@ wait. The timeline marks entries still missing a setting or categories
 as "needs details", and entries logged a day or more after they
 happened as "logged N days later".
 
+To add details later or fix a mistake, open the entry (Details on its
+card) and choose Edit entry. Saving a change keeps the version it
+replaced: the entry's History lists every earlier version, newest
+first, with what each edit changed. Saving without changing anything
+records nothing. An entry stays with the person it was logged against;
+to move it, delete it and log it again.
+
 Deleting an entry hides it from the diary but keeps it in the database.
-A record that can lose entries is weaker evidence, so prefer adding
-details once editing arrives.
+A record that can lose entries is weaker evidence, so prefer editing.
 
 Rebuild just this app after a change:
 

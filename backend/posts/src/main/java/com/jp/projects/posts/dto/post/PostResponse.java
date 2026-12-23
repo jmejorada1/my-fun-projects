@@ -19,6 +19,7 @@ public record PostResponse(
         Map<String, Object> data,
         Instant createdAt,
         Instant updatedAt,
+        int revision,
         List<PostFlagResponse> flags,
         long replyCount,
         String resourceDisplayName

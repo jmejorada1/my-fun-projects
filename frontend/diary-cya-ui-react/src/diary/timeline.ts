@@ -21,6 +21,10 @@ export interface DiaryEntry {
   bodyText: string;
   /** Recorded at: set by the server. */
   createdAt: string;
+  /** When the current version was saved: createdAt until the first edit. */
+  updatedAt: string;
+  /** Starts at 1; each edit that changes something adds one. */
+  revision: number;
   data: EntryData;
 }
 

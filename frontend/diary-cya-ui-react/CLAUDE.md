@@ -5,7 +5,7 @@ responded, on the posts API under the `diary/cya` domain. Built in
 phases: [spec](../../docs/specs/diary-cya-ui-react/spec.md),
 [implementation plan](../../docs/specs/diary-cya-ui-react/implementation-plan.md).
 Read both before adding a feature; the plan says which phase owns it.
-Phase 5 is next. The
+Phase 6 is next. The
 [look and feel and Playwright plan](../../docs/specs/diary-cya-ui-react-look-and-feel/plan.md),
 done between Phases 4 and 5, set the shared components and the
 Playwright rules every phase follows.
@@ -94,9 +94,13 @@ a missing file.
   and only `apiRequest` calls `fetch` (besides `config.ts`). `page.ts`
   loads every page of a list endpoint.
 - `features/`: one folder per screen; a screen's form logic sits next to
-  it as a plain `.ts` module (`log-entry/entry-form.ts`). `shared/`:
+  it as a plain `.ts` module (`log-entry/entry-form.ts`). `log-entry/`
+  holds both the log and edit pages, which share `EntryEditor`;
+  `entry-detail/` shows one entry and its history. `shared/`:
   `AppShell` (the header and page container, a layout route around
-  every screen behind login), the header, the person picker, and `ui/`.
+  every screen behind login), the header, the person picker,
+  `EntryFieldList` (an entry's fields, for the card and the detail page),
+  and `ui/`.
 - `test/`: fetch stubs and fixtures for specs.
 
 `e2e/` (outside `src/`, type-checked by `tsconfig.e2e.json`): the
@@ -105,7 +109,9 @@ Playwright tests, with fixtures, API seeding and the per-screen checks
 
 `diary/` holds the diary logic copied from the Angular diary's
 `src/app/diary/` with its tests (spec
-[Q22](../../docs/specs/diary-cya-ui-react/spec.md#q22)). It stays plain
+[Q22](../../docs/specs/diary-cya-ui-react/spec.md#q22)), plus this app's
+own `entry-fields.ts` (an entry's fields as display text) and
+`history.ts` (what each edit changed). It stays plain
 TypeScript with no React or browser APIs, so a later mobile client can
 reuse it. If `schemaVersion` ever changes, change both apps in the same
 PR.

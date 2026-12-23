@@ -1,0 +1,38 @@
+.list {
+  display: grid;
+  grid-template-columns: minmax(8rem, max-content) 1fr;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+}
+
+.row {
+  display: contents;
+}
+
+.list dt {
+  grid-column: 1;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.list dd {
+  grid-column: 2;
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 40rem) {
+  .list {
+    grid-template-columns: 1fr;
+  }
+
+  .list dt,
+  .list dd {
+    grid-column: 1;
+  }
+
+  .list dd {
+    margin-bottom: var(--space-2);
+  }
+}

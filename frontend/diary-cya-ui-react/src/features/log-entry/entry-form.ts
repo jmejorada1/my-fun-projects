@@ -8,6 +8,7 @@ import {
   localIsoString,
   serializeEntry,
 } from '../../diary/diary-schema';
+import type { DiaryEntry } from '../../diary/timeline';
 
 /** What the log entry form holds, in the shapes its inputs use. */
 export interface EntryForm {
@@ -56,6 +57,46 @@ export function newEntryForm(now: Date): EntryForm {
   };
 }
 
+/** A saved entry in the form's shapes, for editing it. */
+export function editEntryForm(entry: DiaryEntry): EntryForm {
+  const { data } = entry;
+  return {
+    personId: entry.personId,
+    bodyText: entry.bodyText,
+    occurredAt: localDateTime(new Date(data.occurredAt)),
+    setting: data.setting ?? null,
+    categories: data.categories,
+    severity: data.severity ?? null,
+    source: data.source ?? null,
+    toldById: data.toldById ?? null,
+    involvedIds: data.involvedIds,
+    witnessIds: data.witnessIds,
+    quotes: data.quotes.join('\n'),
+    actionableFeedback: data.actionableFeedback ?? null,
+    impact: data.impact ?? '',
+    feelings: data.feelings ?? '',
+  };
+}
+
+/** Whether any "More details" field is filled in, so editing opens that section. */
+export function hasMoreDetails(form: EntryForm): boolean {
+  return Boolean(
+    form.setting ||
+    form.categories.length ||
+    form.severity ||
+    form.source ||
+    form.involvedIds.length ||
+    form.witnessIds.length ||
+    form.quotes.trim() ||
+    form.actionableFeedback !== null,
+  );
+}
+
+/** Whether any "Effect on me" field is filled in. */
+export function hasEffect(form: EntryForm): boolean {
+  return Boolean(form.impact.trim() || form.feelings.trim());
+}
+
 /** Quick capture: only who, what happened and when are required (A4). */
 export function validateEntryForm(form: EntryForm): EntryFormErrors {
   const errors: EntryFormErrors = {};
@@ -87,6 +128,17 @@ export function toEntryData(form: EntryForm): EntryData {
     impact: form.impact,
     feelings: form.feelings,
   });
+}
+
+/**
+ * The edited entry's whole `post.data`. The input holds minutes only, so an
+ * untouched "when" keeps its saved value: re-serializing it could drop
+ * seconds or change the offset, and record an edit nobody made.
+ */
+export function editedEntryData(form: EntryForm, entry: DiaryEntry): EntryData {
+  const data = toEntryData(form);
+  const untouched = form.occurredAt === localDateTime(new Date(entry.data.occurredAt));
+  return untouched ? { ...data, occurredAt: entry.data.occurredAt } : data;
 }
 
 /** Everyone already on the entry, so a picker doesn't offer them twice. */
