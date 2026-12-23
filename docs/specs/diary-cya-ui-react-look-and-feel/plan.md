@@ -572,6 +572,10 @@ recommendation applies.
   through three PRs without flaking.
 
   > **Answer:** Reccomendation
+  >
+  > Follow-up (2026-12-22): it passed on PRs #39, #41 and #42 without
+  > flaking, so `e2e-diary-react` was added to `main`'s required checks
+  > alongside `coverage-gate` and `security-scan` while U4 was in review.
 
 - <a id="q5"></a>**Q5. Visual regression.** Should screenshots be
   compared automatically (`toHaveScreenshot`)?

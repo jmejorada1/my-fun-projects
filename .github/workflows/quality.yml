@@ -63,7 +63,8 @@ jobs:
           include-hidden-files: true # .quality/ is a dot-directory, skipped by default
           if-no-files-found: ignore
 
-  # Not a required check until the look-and-feel plan's U4 merges (its Q4).
+  # A required check on main since the look-and-feel plan's U4 (its Q4). The job
+  # always reports, so it doesn't block PRs that skip the suite.
   e2e-diary-react:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest

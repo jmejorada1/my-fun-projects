@@ -101,7 +101,7 @@ does, tell the user and wait. Don't relaunch it yourself.
 - `./scripts/quality/e2e-diary-react.sh [--keep] [playwright args]`: the React
   diary's Playwright tests, on a throwaway Compose project with its own
   ports and volume, so they never touch real data. CI runs it on PRs that
-  touch the diary, `posts` or compose; it isn't a required check yet.
+  touch the diary, `posts` or compose, and it's a required check on `main`.
 - `./scripts/quality/mutation-report.sh [--all]`: report-only mutation testing
   (PIT, Stryker) of changed files. Local and pipeline only, not CI.
 - `/feature-pipeline <requirements-file>` runs spec → implement+tests →
