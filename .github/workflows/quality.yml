@@ -123,6 +123,8 @@ jobs:
         run: bash .claude/hooks/test-protect-applied-migrations.sh
       - name: Destructive commands hook
         run: bash .claude/hooks/test-block-destructive-commands.sh
+      - name: Post-compact context hook
+        run: bash .claude/hooks/test-post-compact-context.sh
 
   security-scan:
     runs-on: ubuntu-latest
