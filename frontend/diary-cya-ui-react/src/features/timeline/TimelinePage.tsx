@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Link } from 'react-router';
 import { messageOf } from '../../core/http';
 import { useDiary } from '../../core/useDiary';
@@ -30,6 +30,8 @@ const FILTER_KEYS = Object.keys(NO_FILTERS) as (keyof TimelineFilters)[];
 export function TimelinePage() {
   const diary = useDiary();
   const [filters, setFilters] = useState(NO_FILTERS);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const moreFiltersId = useId();
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [pendingDelete, setPendingDelete] = useState<DiaryEntry | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -37,6 +39,9 @@ export function TimelinePage() {
   const visible = filterEntries(newestFirst(diary.entries), filters, diary.peopleById);
   const total = diary.entries.length;
   const filtering = FILTER_KEYS.some((key) => filters[key] !== NO_FILTERS[key]);
+  const foldedCount = FILTER_KEYS.filter(
+    (key) => key !== 'text' && filters[key] !== NO_FILTERS[key],
+  ).length;
   const errorMessage = deleteError ?? diary.loadError;
 
   function setFilter<K extends keyof TimelineFilters>(key: K, value: TimelineFilters[K]) {
@@ -64,13 +69,23 @@ export function TimelinePage() {
 
   function renderEntries() {
     if (diary.loading) {
-      return <p className={text.muted}>Loading…</p>;
+      return (
+        <div className={styles.loading}>
+          <p className={text.muted}>Loading…</p>
+          <div className={styles.placeholder} aria-hidden="true" />
+          <div className={styles.placeholder} aria-hidden="true" />
+        </div>
+      );
     }
     if (total === 0) {
       return (
-        <p className={text.muted}>
-          No entries yet. <Link to="/entries/new">Log the first one.</Link>
-        </p>
+        <div className={styles.empty}>
+          <h2>No entries yet</h2>
+          <p className={text.muted}>
+            Write down who, what and when while it’s fresh.{' '}
+            <Link to="/entries/new">Log the first one.</Link>
+          </p>
+        </div>
       );
     }
     return (
@@ -79,6 +94,11 @@ export function TimelinePage() {
           <p className={text.muted} role="status">
             Showing {visible.length} of {total} entries.
           </p>
+        )}
+        {visible.length === 0 && (
+          <div className={styles.empty}>
+            <p className={text.muted}>No entries match these filters.</p>
+          </div>
         )}
         <ol className={styles.entries}>
           {visible.map((entry) => (
@@ -113,58 +133,69 @@ export function TimelinePage() {
           value={filters.text}
           onChange={(e) => setFilter('text', e.target.value)}
         />
-        <select
-          aria-label="Person"
-          value={filters.personId ?? ''}
-          onChange={(e) => setFilter('personId', e.target.value ? Number(e.target.value) : null)}
+        {/* Shown at phone width only, where the other filters fold away. */}
+        <Button
+          className={styles.toggle}
+          aria-expanded={filtersOpen}
+          aria-controls={moreFiltersId}
+          onClick={() => setFiltersOpen((open) => !open)}
         >
-          <option value="">Anyone</option>
-          {diary.people.map((person) => (
-            <option key={person.id} value={person.id}>
-              {person.displayName}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Context"
-          value={filters.context ?? ''}
-          onChange={(e) => setFilter('context', e.target.value || null)}
-        >
-          <option value="">Any context</option>
-          {diary.contexts.map((context) => (
-            <option key={context.id} value={context.name}>
-              {context.displayName}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Category"
-          value={filters.category ?? ''}
-          onChange={(e) => setFilter('category', (e.target.value || null) as Category | null)}
-        >
-          <option value="">Any category</option>
-          {CATEGORY_OPTIONS.map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-        <label className={styles.date}>
-          From
-          <input
-            type="date"
-            value={filters.from ?? ''}
-            onChange={(e) => setFilter('from', e.target.value || null)}
-          />
-        </label>
-        <label className={styles.date}>
-          To
-          <input
-            type="date"
-            value={filters.to ?? ''}
-            onChange={(e) => setFilter('to', e.target.value || null)}
-          />
-        </label>
+          Filters{foldedCount > 0 && ` (${foldedCount})`}
+        </Button>
+        <div id={moreFiltersId} className={styles.more} data-open={filtersOpen || undefined}>
+          <select
+            aria-label="Person"
+            value={filters.personId ?? ''}
+            onChange={(e) => setFilter('personId', e.target.value ? Number(e.target.value) : null)}
+          >
+            <option value="">Anyone</option>
+            {diary.people.map((person) => (
+              <option key={person.id} value={person.id}>
+                {person.displayName}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Context"
+            value={filters.context ?? ''}
+            onChange={(e) => setFilter('context', e.target.value || null)}
+          >
+            <option value="">Any context</option>
+            {diary.contexts.map((context) => (
+              <option key={context.id} value={context.name}>
+                {context.displayName}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Category"
+            value={filters.category ?? ''}
+            onChange={(e) => setFilter('category', (e.target.value || null) as Category | null)}
+          >
+            <option value="">Any category</option>
+            {CATEGORY_OPTIONS.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+          <label className={styles.date}>
+            From
+            <input
+              type="date"
+              value={filters.from ?? ''}
+              onChange={(e) => setFilter('from', e.target.value || null)}
+            />
+          </label>
+          <label className={styles.date}>
+            To
+            <input
+              type="date"
+              value={filters.to ?? ''}
+              onChange={(e) => setFilter('to', e.target.value || null)}
+            />
+          </label>
+        </div>
         {filtering && (
           <Button variant="quiet" className={styles.clear} onClick={() => setFilters(NO_FILTERS)}>
             Clear filters

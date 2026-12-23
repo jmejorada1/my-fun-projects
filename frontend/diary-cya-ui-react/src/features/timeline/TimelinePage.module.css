@@ -23,6 +23,15 @@
   width: 100%;
 }
 
+.toggle {
+  display: none;
+}
+
+/* Its fields sit in the form's grid; at phone width it folds away. */
+.more {
+  display: contents;
+}
+
 .filters select {
   width: 100%;
 }
@@ -47,6 +56,50 @@
   min-height: 2.75rem;
 }
 
+.empty {
+  padding: var(--space-6) var(--space-5);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  text-align: center;
+}
+
+.empty h2 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-xl);
+}
+
+.empty p {
+  margin: 0;
+}
+
+.loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.loading p {
+  margin: 0;
+}
+
+.placeholder {
+  composes: card from '../../shared/ui/Card.module.css';
+  height: 9rem;
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .placeholder {
+    animation: none;
+  }
+}
+
 .entries {
   display: flex;
   flex-direction: column;
@@ -60,6 +113,19 @@
   .filters {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     padding: var(--space-3);
+  }
+
+  .toggle {
+    display: inline-flex;
+    justify-self: start;
+  }
+
+  .more:not([data-open]) {
+    display: none;
+  }
+
+  .more > :first-child {
+    grid-column-start: 1;
   }
 
   .filters select:last-of-type {

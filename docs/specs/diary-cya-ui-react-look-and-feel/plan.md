@@ -339,8 +339,8 @@ working, under the main plan's
 |---|---|---|
 | [U1. Playwright on the current UI](#u1-playwright-on-the-current-ui) | The throwaway stack, the suite, CI | Done (PR #39) |
 | [U2. Styling evaluation](#u2-styling-evaluation) | Spike B (then C if needed), decision | Done: B chosen, signed off 2026-12-22 (PR #40; spike merged in PR #41) |
-| [U3. Design foundation](#u3-design-foundation) | Tokens, shell, shared components, Login | In review |
-| [U4. Restyle the timeline and log entry](#u4-restyle-the-timeline-and-log-entry) | The remaining screens | Partly done by the spike |
+| [U3. Design foundation](#u3-design-foundation) | Tokens, shell, shared components, Login | Done (PR #42) |
+| [U4. Restyle the timeline and log entry](#u4-restyle-the-timeline-and-log-entry) | The remaining screens | In review |
 
 ---
 
@@ -491,9 +491,24 @@ or critical axe violations on any screen.
 **Done when:** every screen is restyled and the suite is green. Phase 5
 of the main plan is then next.
 
+> Note (2026-12-22): what U4 added.
+>
+> - **The filters fold away at phone width.** The search box stays,
+>   and a Filters toggle shows the rest. The toggle counts the filters
+>   that are set, and Clear filters stays visible while they're
+>   folded. At desktop width nothing changes. The Playwright filter
+>   tests open them through a `showFilters` helper.
+> - **Styled states:** the empty diary is a card with a heading and the
+>   link to log the first entry, a filter with no matches says so, and
+>   loading shows placeholder cards that don't pulse under
+>   reduced motion.
+> - **Already as the plan asks:** the card order (who and when, then
+>   what, then badges), the log entry sections and the picker came
+>   from the spike and U3.
+
 ## 6. After this plan: rules for Phases 5–8
 
-These get added to the main plan's
+Added to the main plan's
 [rules for every phase](../diary-cya-ui-react/implementation-plan.md#rules-for-every-phase)
 in U4's PR:
 

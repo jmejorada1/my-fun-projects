@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { uniqueName } from './support/api.ts';
-import { entryCard, expect, signIn, test } from './support/fixtures.ts';
+import { entryCard, expect, filtersToggle, signIn, test } from './support/fixtures.ts';
 import { COLOR_SCHEMES, captureScreen, reportAccessibility } from './support/screens.ts';
 
 /** Tabs until `target` has focus: a date input takes one Tab per segment. */
@@ -37,6 +37,10 @@ test('the filters can be reached and cleared with the keyboard', async ({ page, 
   await page.getByRole('searchbox', { name: 'Search entries' }).focus();
   await page.keyboard.type('nothing matches this');
   await expect(page.getByRole('article')).toHaveCount(0);
+  if (await filtersToggle(page).isVisible()) {
+    await tabTo(page, filtersToggle(page));
+    await page.keyboard.press('Enter');
+  }
 
   for (const name of ['Person', 'Context', 'Category', 'From', 'To']) {
     await tabTo(page, page.getByLabel(name, { exact: true }));

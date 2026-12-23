@@ -5,9 +5,10 @@ responded, on the posts API under the `diary/cya` domain. Built in
 phases: [spec](../../docs/specs/diary-cya-ui-react/spec.md),
 [implementation plan](../../docs/specs/diary-cya-ui-react/implementation-plan.md).
 Read both before adding a feature; the plan says which phase owns it.
-Phase work is paused after Phase 4 until the
-[look and feel and Playwright plan](../../docs/specs/diary-cya-ui-react-look-and-feel/plan.md)
-is done.
+Phase 5 is next. The
+[look and feel and Playwright plan](../../docs/specs/diary-cya-ui-react-look-and-feel/plan.md),
+done between Phases 4 and 5, set the shared components and the
+Playwright rules every phase follows.
 The repo's first React app.
 
 ## Commands

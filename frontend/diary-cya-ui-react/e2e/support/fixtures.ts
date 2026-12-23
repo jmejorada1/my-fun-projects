@@ -27,6 +27,20 @@ export function entryCard(page: Page, bodyText: string): Locator {
   return entryCards(page).filter({ hasText: bodyText });
 }
 
+/** The Filters toggle. It shows only at phone width, where the other filters fold away. */
+export function filtersToggle(page: Page): Locator {
+  return page.getByRole('button', { name: /^Filters/ });
+}
+
+/** Unfolds the filters if they're folded away, so every width can use them. */
+export async function showFilters(page: Page): Promise<void> {
+  const toggle = filtersToggle(page);
+  if (await toggle.isVisible()) {
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  }
+}
+
 /** Clicks Delete on the card and answers the warning. The one place that knows how it asks. */
 export async function confirmDelete(card: Locator, accept: boolean): Promise<void> {
   await card.getByRole('button', { name: 'Delete' }).click();

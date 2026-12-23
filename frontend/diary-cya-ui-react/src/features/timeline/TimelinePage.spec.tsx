@@ -248,10 +248,45 @@ describe('TimelinePage', () => {
     expect(document.querySelector('script, img')).toBeNull();
   });
 
+  it('folds the filters behind a toggle that counts those set, not the search', async () => {
+    const { user } = renderTimeline();
+    await screen.findByText('Fine dinner');
+    const toggle = screen.getByRole('button', { name: 'Filters' });
+    const folded = document.getElementById(toggle.getAttribute('aria-controls')!);
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(folded).toContainElement(screen.getByLabelText('Person'));
+    expect(folded).not.toContainElement(screen.getByLabelText('Search entries'));
+
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+
+    await user.type(screen.getByLabelText('Search entries'), 'dinner');
+    expect(toggle).toHaveAccessibleName('Filters');
+    await user.selectOptions(screen.getByLabelText('Person'), String(MOM.id));
+    await user.selectOptions(screen.getByLabelText('Category'), 'positive');
+    expect(toggle).toHaveAccessibleName('Filters (2)');
+
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('says when no entries match the filters', async () => {
+    const { user } = renderTimeline();
+    await screen.findByText('Fine dinner');
+
+    await user.selectOptions(screen.getByLabelText('Person'), String(SAM.id));
+    expect(screen.getByText('No entries match these filters.')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.queryByText('No entries match these filters.')).not.toBeInTheDocument();
+  });
+
   it('shows an empty state with a link to log the first entry', async () => {
     const { user } = renderTimeline([]);
 
-    await user.click(await screen.findByRole('link', { name: 'Log the first one.' }));
+    expect(await screen.findByRole('heading', { name: 'No entries yet' })).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'Log the first one.' }));
 
     expect(screen.getByText('Log entry page')).toBeInTheDocument();
   });
