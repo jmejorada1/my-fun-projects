@@ -10,9 +10,10 @@ import {
   filterEntries,
   newestFirst,
 } from '../../diary/timeline';
-import { AppHeader } from '../../shared/AppHeader';
-import { Button, buttonClassName } from '../../shared/ui/Button';
+import { Button } from '../../shared/ui/Button';
 import { ConfirmDialog } from '../../shared/ui/ConfirmDialog';
+import { Notice } from '../../shared/ui/Notice';
+import text from '../../shared/ui/Text.module.css';
 import { EntryCard } from './EntryCard';
 import styles from './TimelinePage.module.css';
 
@@ -63,11 +64,11 @@ export function TimelinePage() {
 
   function renderEntries() {
     if (diary.loading) {
-      return <p className={styles.muted}>Loading…</p>;
+      return <p className={text.muted}>Loading…</p>;
     }
     if (total === 0) {
       return (
-        <p className={styles.muted}>
+        <p className={text.muted}>
           No entries yet. <Link to="/entries/new">Log the first one.</Link>
         </p>
       );
@@ -75,7 +76,7 @@ export function TimelinePage() {
     return (
       <>
         {filtering && (
-          <p className={styles.muted} role="status">
+          <p className={text.muted} role="status">
             Showing {visible.length} of {total} entries.
           </p>
         )}
@@ -96,102 +97,90 @@ export function TimelinePage() {
   }
 
   return (
-    <>
-      <AppHeader />
-      <main className={styles.timeline}>
-        <div className={styles.heading}>
-          <h1>Timeline</h1>
-          <Link to="/entries/new" className={buttonClassName('primary')}>
-            Log entry
-          </Link>
-        </div>
+    <div className={styles.timeline}>
+      <h1>Timeline</h1>
 
-        <form
-          className={styles.filters}
-          aria-label="Filter entries"
-          onSubmit={(e) => e.preventDefault()}
+      <form
+        className={styles.filters}
+        aria-label="Filter entries"
+        onSubmit={(e) => e.preventDefault()}
+      >
+        <input
+          type="search"
+          className={styles.search}
+          placeholder="Search entries"
+          aria-label="Search entries"
+          value={filters.text}
+          onChange={(e) => setFilter('text', e.target.value)}
+        />
+        <select
+          aria-label="Person"
+          value={filters.personId ?? ''}
+          onChange={(e) => setFilter('personId', e.target.value ? Number(e.target.value) : null)}
         >
+          <option value="">Anyone</option>
+          {diary.people.map((person) => (
+            <option key={person.id} value={person.id}>
+              {person.displayName}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="Context"
+          value={filters.context ?? ''}
+          onChange={(e) => setFilter('context', e.target.value || null)}
+        >
+          <option value="">Any context</option>
+          {diary.contexts.map((context) => (
+            <option key={context.id} value={context.name}>
+              {context.displayName}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="Category"
+          value={filters.category ?? ''}
+          onChange={(e) => setFilter('category', (e.target.value || null) as Category | null)}
+        >
+          <option value="">Any category</option>
+          {CATEGORY_OPTIONS.map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+        <label className={styles.date}>
+          From
           <input
-            type="search"
-            className={styles.search}
-            placeholder="Search entries"
-            aria-label="Search entries"
-            value={filters.text}
-            onChange={(e) => setFilter('text', e.target.value)}
+            type="date"
+            value={filters.from ?? ''}
+            onChange={(e) => setFilter('from', e.target.value || null)}
           />
-          <select
-            aria-label="Person"
-            value={filters.personId ?? ''}
-            onChange={(e) => setFilter('personId', e.target.value ? Number(e.target.value) : null)}
-          >
-            <option value="">Anyone</option>
-            {diary.people.map((person) => (
-              <option key={person.id} value={person.id}>
-                {person.displayName}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="Context"
-            value={filters.context ?? ''}
-            onChange={(e) => setFilter('context', e.target.value || null)}
-          >
-            <option value="">Any context</option>
-            {diary.contexts.map((context) => (
-              <option key={context.id} value={context.name}>
-                {context.displayName}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="Category"
-            value={filters.category ?? ''}
-            onChange={(e) => setFilter('category', (e.target.value || null) as Category | null)}
-          >
-            <option value="">Any category</option>
-            {CATEGORY_OPTIONS.map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-          <label className={styles.date}>
-            From
-            <input
-              type="date"
-              value={filters.from ?? ''}
-              onChange={(e) => setFilter('from', e.target.value || null)}
-            />
-          </label>
-          <label className={styles.date}>
-            To
-            <input
-              type="date"
-              value={filters.to ?? ''}
-              onChange={(e) => setFilter('to', e.target.value || null)}
-            />
-          </label>
-          {filtering && (
-            <Button variant="quiet" className={styles.clear} onClick={() => setFilters(NO_FILTERS)}>
-              Clear filters
-            </Button>
-          )}
-        </form>
-
-        {errorMessage && (
-          <p className={styles.fieldError} role="alert">
-            {errorMessage}
-          </p>
+        </label>
+        <label className={styles.date}>
+          To
+          <input
+            type="date"
+            value={filters.to ?? ''}
+            onChange={(e) => setFilter('to', e.target.value || null)}
+          />
+        </label>
+        {filtering && (
+          <Button variant="quiet" className={styles.clear} onClick={() => setFilters(NO_FILTERS)}>
+            Clear filters
+          </Button>
         )}
-        {diary.unreadableCount > 0 && (
-          <p className={styles.notice} role="status">
-            {diary.unreadableCount} {diary.unreadableCount === 1 ? 'entry' : 'entries'} couldn’t be
-            read by this version of the app. They’re still in the database.
-          </p>
-        )}
+      </form>
 
-        {renderEntries()}
-      </main>
+      {errorMessage && <Notice tone="error">{errorMessage}</Notice>}
+      {diary.unreadableCount > 0 && (
+        <Notice>
+          {diary.unreadableCount} {diary.unreadableCount === 1 ? 'entry' : 'entries'} couldn’t be
+          read by this version of the app. They’re still in the database.
+        </Notice>
+      )}
+
+      {renderEntries()}
 
       <ConfirmDialog
         isOpen={pendingDelete !== null}
@@ -201,6 +190,6 @@ export function TimelinePage() {
         onConfirm={() => pendingDelete && deleteEntry(pendingDelete)}
         onCancel={() => setPendingDelete(null)}
       />
-    </>
+    </div>
   );
 }

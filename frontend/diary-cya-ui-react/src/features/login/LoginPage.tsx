@@ -4,11 +4,14 @@ import { findUserByUsername, registerUser } from '../../api/users';
 import { AppHttpError, messageOf } from '../../core/http';
 import { setCurrentUser } from '../../core/session';
 import { Button } from '../../shared/ui/Button';
+import { Field } from '../../shared/ui/Field';
+import { Notice } from '../../shared/ui/Notice';
 import styles from './LoginPage.module.css';
 
 const USERNAME_MAX = 64;
 const EMAIL_MAX = 255;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const USERNAME_ERROR = `Enter a username of up to ${USERNAME_MAX} characters.`;
 
 /** Finds the user by username; if there's none, asks for an email and registers them. */
 export function LoginPage() {
@@ -67,54 +70,49 @@ export function LoginPage() {
       <p className={styles.subtitle}>A private record of what happened, and what I did about it.</p>
 
       <form className={styles.form} onSubmit={submit} noValidate>
-        <label htmlFor="username">Username</label>
-        <input
-          id="username"
-          type="text"
-          autoComplete="username"
-          value={username}
-          readOnly={registering}
-          aria-invalid={showFieldErrors && usernameInvalid}
-          onChange={(e) => setUsername(e.target.value)}
-        />
-        {showFieldErrors && usernameInvalid && (
-          <p className={styles.fieldError}>Enter a username of up to {USERNAME_MAX} characters.</p>
-        )}
-
-        {registering && (
-          <>
-            <p className={styles.hint}>
-              No account is called “{trimmedUsername}” yet. Add an email to create it.
-            </p>
-            <label htmlFor="email">Email</label>
+        <Field label="Username" error={showFieldErrors && usernameInvalid ? USERNAME_ERROR : null}>
+          {(control) => (
             <input
-              id="email"
-              type="email"
-              autoComplete="email"
-              value={email}
-              aria-invalid={showFieldErrors && emailInvalid}
-              onChange={(e) => setEmail(e.target.value)}
+              {...control}
+              type="text"
+              autoComplete="username"
+              value={username}
+              readOnly={registering}
+              onChange={(e) => setUsername(e.target.value)}
             />
-            {showFieldErrors && emailInvalid && (
-              <p className={styles.fieldError}>Enter a valid email address.</p>
-            )}
-          </>
-        )}
+          )}
+        </Field>
 
-        {errorMessage && (
-          <p className={styles.fieldError} role="alert">
-            {errorMessage}
-          </p>
-        )}
-
-        <Button type="submit" variant="primary" className={styles.submit} disabled={submitting}>
-          {submitLabel(registering, submitting)}
-        </Button>
         {registering && (
-          <Button variant="quiet" onClick={useAnotherUsername}>
-            Use a different username
-          </Button>
+          <Field
+            label="Email"
+            hint={`No account is called “${trimmedUsername}” yet. Add an email to create it.`}
+            error={showFieldErrors && emailInvalid ? 'Enter a valid email address.' : null}
+          >
+            {(control) => (
+              <input
+                {...control}
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            )}
+          </Field>
         )}
+
+        {errorMessage && <Notice tone="error">{errorMessage}</Notice>}
+
+        <div className={styles.actions}>
+          <Button type="submit" variant="primary" disabled={submitting}>
+            {submitLabel(registering, submitting)}
+          </Button>
+          {registering && (
+            <Button variant="quiet" onClick={useAnotherUsername}>
+              Use a different username
+            </Button>
+          )}
+        </div>
       </form>
     </main>
   );

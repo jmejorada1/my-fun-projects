@@ -1,6 +1,8 @@
 import { CATEGORIES, SETTINGS, SEVERITIES, SOURCES, type Severity } from '../../diary/diary-schema';
 import { type DiaryEntry, type Person, daysLate, needsDetails } from '../../diary/timeline';
 import { Button } from '../../shared/ui/Button';
+import { Chip } from '../../shared/ui/Chip';
+import text from '../../shared/ui/Text.module.css';
 import styles from './EntryCard.module.css';
 
 interface EntryCardProps {
@@ -33,8 +35,8 @@ export function EntryCard({ entry, people, deleting, onDelete }: EntryCardProps)
       <header className={styles.header}>
         <div className={styles.who}>
           <strong className={styles.name}>{name(entry.personId)}</strong>
-          {person && <span className={styles.muted}>· {person.context.displayName}</span>}
-          {data.setting && <span className={styles.muted}>· {SETTINGS[data.setting]}</span>}
+          {person && <span className={text.muted}>· {person.context.displayName}</span>}
+          {data.setting && <span className={text.muted}>· {SETTINGS[data.setting]}</span>}
         </div>
         <div className={styles.when}>
           <time dateTime={data.occurredAt}>{formatDateTime(data.occurredAt)}</time>
@@ -54,8 +56,8 @@ export function EntryCard({ entry, people, deleting, onDelete }: EntryCardProps)
       {(data.categories.length > 0 || data.severity) && (
         <ul className={styles.tags}>
           {data.categories.map((c) => (
-            <li key={c} className={styles.chip}>
-              {CATEGORIES[c]}
+            <li key={c}>
+              <Chip>{CATEGORIES[c]}</Chip>
             </li>
           ))}
           {data.severity && <SeverityMeter level={data.severity} />}
@@ -118,7 +120,7 @@ export function EntryCard({ entry, people, deleting, onDelete }: EntryCardProps)
       )}
 
       <footer className={styles.footer}>
-        <span className={styles.muted}>Recorded {formatDateTime(entry.createdAt)}</span>
+        <span className={text.muted}>Recorded {formatDateTime(entry.createdAt)}</span>
         <Button variant="quietDanger" disabled={deleting} onClick={() => onDelete(entry)}>
           {deleting ? 'Deleting…' : 'Delete'}
         </Button>

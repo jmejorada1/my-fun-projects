@@ -339,7 +339,7 @@ working, under the main plan's
 |---|---|---|
 | [U1. Playwright on the current UI](#u1-playwright-on-the-current-ui) | The throwaway stack, the suite, CI | Done (PR #39) |
 | [U2. Styling evaluation](#u2-styling-evaluation) | Spike B (then C if needed), decision | Done: B chosen, signed off 2026-12-22 (PR #40; spike merged in PR #41) |
-| [U3. Design foundation](#u3-design-foundation) | Tokens, shell, shared components, Login | Partly done by the spike |
+| [U3. Design foundation](#u3-design-foundation) | Tokens, shell, shared components, Login | In review |
 | [U4. Restyle the timeline and log entry](#u4-restyle-the-timeline-and-log-entry) | The remaining screens | Partly done by the spike |
 
 ---
@@ -428,6 +428,22 @@ does the rest of the list below and checks what's there against it.
 - The app `CLAUDE.md` stack and code style sections updated for the
   decision.
 
+> Note (2026-12-22): how U3 differs from the list above.
+>
+> - **Left out:** Select, Badge and a shared severity display. Native
+>   `<select>` is already styled in `src/index.css`. Badge and the
+>   severity meter each have one user, `EntryCard`, so they stay there
+>   until a second screen needs them.
+> - **Card is a style, not a component:** it's used on a form, a
+>   fieldset, a `details` and an article, so each screen composes
+>   `Card.module.css` onto its own element. `Text.module.css` holds the
+>   shared muted style the same way.
+> - **More screens than Login:** the spike had already restyled the
+>   timeline and log entry, so removing the duplicated classes moved
+>   them onto Field, Notice, Chip and Card in U3.
+> - **One Log entry link:** the header's nav link replaces the button on
+>   the timeline heading, so there's one link of that name on the page.
+
 **Automated tests:** RTL specs for each shared component with behavior
 (Field shows its error and links it with `aria-describedby`;
 ConfirmDialog confirms, cancels and closes on Escape). The Playwright
@@ -448,9 +464,9 @@ components are ready for U4.
 **Already on `main` from the spike** ([PR #41](https://github.com/jmejorada1/my-fun-projects/pull/41)): both screens
 restyled, the entry cards, the person picker as an `Autocomplete`
 ([§4.4](#44-u2-results)), Delete through ConfirmDialog with the
-`confirmDelete` helper changed, and `e2e/keyboard.e2e.ts`. U4 still adds
-the filter bar that folds away at phone width and the styled empty and
-loading states, and moves both screens onto the U3 components.
+`confirmDelete` helper changed, and `e2e/keyboard.e2e.ts`. U3 then moved
+both screens onto its shared components. U4 still adds the filter bar
+that folds away at phone width and the styled empty and loading states.
 
 **Changes**
 

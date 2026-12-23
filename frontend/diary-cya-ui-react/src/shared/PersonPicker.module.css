@@ -1,12 +1,19 @@
-.picker,
-.field {
+.picker {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
 }
 
+.field {
+  composes: field from './ui/Field.module.css';
+}
+
 .label {
-  font-weight: 500;
+  composes: label from './ui/Field.module.css';
+}
+
+.error {
+  composes: error from './ui/Field.module.css';
 }
 
 .input {
@@ -54,10 +61,4 @@
   border: 1px dashed var(--border-strong);
   border-radius: var(--radius-sm);
   background: var(--surface-muted);
-}
-
-.fieldError {
-  margin: 0;
-  color: var(--danger);
-  font-size: var(--text-sm);
 }
