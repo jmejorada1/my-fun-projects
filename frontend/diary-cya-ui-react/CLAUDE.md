@@ -36,8 +36,13 @@ rebuilds just this app. The quality gate component is `diary-ui-react`.
 
 Spec [Q10](../../docs/specs/diary-cya-ui-react/spec.md#q10): React 19 with
 strict TypeScript 7, Vite, React Router (declarative `<Routes>`), Vitest
-with React Testing Library, plain `fetch`, CSS modules. No state library
-and no component library. TypeScript 7 has no JS API, so tools that need
+with React Testing Library, plain `fetch`, CSS modules. No state library.
+[React Aria Components](https://react-spectrum.adobe.com/react-aria/)
+gives the dialog and the person picker their behavior, styled with our
+own CSS modules (look and feel plan
+[§4.4](../../docs/specs/diary-cya-ui-react-look-and-feel/plan.md#44-u2-results)).
+Only `src/shared/ui/` and `PersonPicker.tsx` import it, so it can be
+swapped by rewriting those. TypeScript 7 has no JS API, so tools that need
 one can't load it; that's why `stryker.config.mjs` points `tsconfigFile` at
 a missing file.
 
@@ -48,8 +53,18 @@ a missing file.
   module.
 - `erasableSyntaxOnly` is on: no enums, namespaces or constructor
   parameter properties.
-- CSS modules next to each component (`Name.module.css`); the color
-  tokens live in `src/index.css`.
+- CSS modules next to each component (`Name.module.css`). The tokens
+  (color for light and dark, type, spacing, radius, shadow) and the base
+  and `:focus-visible` styles live in `src/index.css`; the one
+  breakpoint is `max-width: 40rem`. Use a token, never a raw color or
+  size.
+- Build screens from `src/shared/ui/`: `Button`, `Field` (label, hint
+  and error, linked to the control by `aria-describedby`), `Notice`
+  (screen and form messages: `error` is an alert, `info` a status),
+  `Chip` and `ConfirmDialog`. `Card.module.css` and `Text.module.css`
+  are styles, not components: `composes: card from …` onto your own
+  element, or `className={text.muted}`. Don't copy their rules into a
+  screen's CSS.
 - Tests sit next to the code as `*.spec.ts(x)`. Stub `fetch` with
   `src/test/fetch.ts` rather than mocking the `api/` modules, so the
   request helper is exercised too. `src/test/setup.ts` logs out and
@@ -78,8 +93,9 @@ a missing file.
   and only `apiRequest` calls `fetch` (besides `config.ts`). `page.ts`
   loads every page of a list endpoint.
 - `features/`: one folder per screen; a screen's form logic sits next to
-  it as a plain `.ts` module (`log-entry/entry-form.ts`). `shared/`: the
-  header and the person picker.
+  it as a plain `.ts` module (`log-entry/entry-form.ts`). `shared/`:
+  `AppShell` (the header and page container, a layout route around
+  every screen behind login), the header, the person picker, and `ui/`.
 - `test/`: fetch stubs and fixtures for specs.
 
 `e2e/` (outside `src/`, type-checked by `tsconfig.e2e.json`): the

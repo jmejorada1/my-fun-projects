@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -46,6 +46,18 @@ describe('App', () => {
     await user.click(screen.getByRole('link', { name: 'Log entry' }));
 
     expect(screen.getByRole('heading', { name: 'Log an entry' })).toBeInTheDocument();
+  });
+
+  it('marks the current screen in the header nav', async () => {
+    logIn();
+    const user = renderAt('/');
+    const nav = within(screen.getByRole('navigation', { name: 'Main' }));
+
+    expect(nav.getByRole('link', { name: 'Timeline' })).toHaveAttribute('aria-current', 'page');
+    await user.click(nav.getByRole('link', { name: 'Log entry' }));
+
+    expect(nav.getByRole('link', { name: 'Log entry' })).toHaveAttribute('aria-current', 'page');
+    expect(nav.getByRole('link', { name: 'Timeline' })).not.toHaveAttribute('aria-current');
   });
 
   it('sends a logged-out visitor to the login screen from the log entry screen', () => {

@@ -89,7 +89,9 @@ describe('LogEntryPage', () => {
     await user.type(screen.getByLabelText('What happened, as facts'), '   ');
     await save(user);
 
-    expect(screen.getByText('Pick the person this entry is about.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Who did it')).toHaveAccessibleDescription(
+      'Pick the person this entry is about.',
+    );
     expect(screen.getByText('Describe what happened.')).toBeInTheDocument();
     expect(screen.getByText('Enter when it happened.')).toBeInTheDocument();
     expect(screen.getByLabelText('What happened, as facts')).toHaveAttribute(

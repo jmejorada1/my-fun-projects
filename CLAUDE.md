@@ -32,7 +32,7 @@ Compose only, never on Kubernetes.
 |---|---|---|
 | API | [`backend/posts`](backend/posts) | Spring Boot 4 / Java 25, fully implemented |
 | Frontend | [`frontend/imdb-ui-angular`](frontend/imdb-ui-angular) | Angular 22, standalone + Signals, Vitest |
-| Diary UI | [`frontend/diary-cya-ui-react`](frontend/diary-cya-ui-react) | React 19, strict TypeScript, Vite, React Router, Vitest + RTL, CSS modules; non-root nginx image. The main diary UI |
+| Diary UI | [`frontend/diary-cya-ui-react`](frontend/diary-cya-ui-react) | React 19, strict TypeScript, Vite, React Router, Vitest + RTL, CSS modules with React Aria Components; non-root nginx image. The main diary UI |
 | Diary UI (Angular) | [`frontend/diary-cya-ui-angular`](frontend/diary-cya-ui-angular) | Angular 22, same stack as the IMDB app; non-root nginx image. Paused at plan Phase 4 |
 | Data loaders | [`backend/imdb-data-python`](backend/imdb-data-python) | One-off Python scripts, run via Docker |
 

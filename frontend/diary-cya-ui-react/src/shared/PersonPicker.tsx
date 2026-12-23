@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   Autocomplete,
+  FieldError,
   Input,
   Label,
   ListBox,
@@ -12,10 +13,13 @@ import { messageOf } from '../core/http';
 import type { Context, Person } from '../diary/timeline';
 import { isNewName, matchPeople } from './person-search';
 import { Button } from './ui/Button';
+import { Notice } from './ui/Notice';
 import styles from './PersonPicker.module.css';
 
 interface PersonPickerProps {
   label: string;
+  /** Why the field is invalid; shown under the input and linked to it. */
+  error?: string;
   people: Person[];
   contexts: Context[];
   /** People already chosen elsewhere, left out of the matches. */
@@ -28,6 +32,7 @@ interface PersonPickerProps {
 /** Finds a person by name, or adds one inline with a context. */
 export function PersonPicker({
   label,
+  error,
   people,
   contexts,
   exclude,
@@ -69,9 +74,10 @@ export function PersonPicker({
   return (
     <div className={styles.picker}>
       <Autocomplete inputValue={query} onInputChange={setQuery}>
-        <TextField className={styles.field}>
+        <TextField className={styles.field} isInvalid={Boolean(error)}>
           <Label className={styles.label}>{label}</Label>
           <Input className={styles.input} placeholder="Type a name" />
+          <FieldError className={styles.error}>{error}</FieldError>
         </TextField>
         {matches.length > 0 && (
           <ListBox
@@ -118,11 +124,7 @@ export function PersonPicker({
         </div>
       )}
 
-      {errorMessage && (
-        <p className={styles.fieldError} role="alert">
-          {errorMessage}
-        </p>
-      )}
+      {errorMessage && <Notice tone="error">{errorMessage}</Notice>}
     </div>
   );
 }

@@ -1,0 +1,8 @@
+/* A style, not a component: screens compose it onto their own element
+   (article, form, fieldset, details) with `composes: card from ...`. */
+.card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}

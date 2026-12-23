@@ -1,12 +1,9 @@
 .card {
+  composes: card from '../../shared/ui/Card.module.css';
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
   padding: var(--space-4) var(--space-5);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--shadow);
 }
 
 .header {
@@ -37,8 +34,8 @@
   font-size: var(--text-sm);
 }
 
-.muted {
-  color: var(--muted);
+.who > span,
+.footer {
   font-size: var(--text-sm);
 }
 
@@ -73,7 +70,6 @@
   list-style: none;
 }
 
-.chip,
 .severity {
   display: inline-flex;
   align-items: center;

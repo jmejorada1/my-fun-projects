@@ -15,9 +15,11 @@ import {
   type Source,
 } from '../../diary/diary-schema';
 import type { Person } from '../../diary/timeline';
-import { AppHeader } from '../../shared/AppHeader';
 import { PersonPicker } from '../../shared/PersonPicker';
 import { Button } from '../../shared/ui/Button';
+import { Chip } from '../../shared/ui/Chip';
+import { Field } from '../../shared/ui/Field';
+import { Notice } from '../../shared/ui/Notice';
 import {
   type EntryForm,
   type PeopleField,
@@ -90,84 +92,68 @@ export function LogEntryPage() {
 
   return (
     <>
-      <AppHeader />
-      <main className={styles.page}>
-        <div className={styles.intro}>
-          <h1>Log an entry</h1>
-          <p className={styles.subtitle}>
-            Who, what and when are enough for now. The rest can wait.
-          </p>
-        </div>
+      <div className={styles.intro}>
+        <h1>Log an entry</h1>
+        <p className={styles.subtitle}>Who, what and when are enough for now. The rest can wait.</p>
+      </div>
 
-        {diary.loadError && (
-          <p className={styles.fieldError} role="alert">
-            {diary.loadError}
-          </p>
-        )}
+      {diary.loadError && <Notice tone="error">{diary.loadError}</Notice>}
 
-        <form className={styles.form} onSubmit={save} noValidate>
-          <fieldset className={styles.section}>
-            <legend className={styles.sectionTitle}>What happened</legend>
+      <form className={styles.form} onSubmit={save} noValidate>
+        <fieldset className={styles.section}>
+          <legend className={styles.sectionTitle}>What happened</legend>
 
-            <div className={styles.field}>
-              {form.personId !== null ? (
-                <>
-                  <span className={styles.label}>Who did it</span>
-                  <ChosenPerson
-                    person={person(form.personId)}
-                    showContext
-                    onChange={() => update('personId', null)}
-                  />
-                </>
-              ) : (
-                <PersonPicker
-                  label="Who did it"
-                  {...pickerProps}
-                  onPick={(p) => update('personId', p.id)}
+          <div className={styles.field}>
+            {form.personId !== null ? (
+              <>
+                <span className={styles.label}>Who did it</span>
+                <ChosenPerson
+                  person={person(form.personId)}
+                  showContext
+                  onChange={() => update('personId', null)}
                 />
-              )}
-              {errors.personId && <p className={styles.fieldError}>{errors.personId}</p>}
-            </div>
+              </>
+            ) : (
+              <PersonPicker
+                label="Who did it"
+                {...pickerProps}
+                error={errors.personId}
+                onPick={(p) => update('personId', p.id)}
+              />
+            )}
+          </div>
 
-            <div className={styles.field}>
-              <label htmlFor="bodyText" className={styles.label}>
-                What happened, as facts
-              </label>
+          <Field label="What happened, as facts" error={errors.bodyText}>
+            {(control) => (
               <textarea
-                id="bodyText"
+                {...control}
                 rows={5}
                 value={form.bodyText}
-                aria-invalid={!!errors.bodyText}
                 onChange={(e) => update('bodyText', e.target.value)}
               />
-              {errors.bodyText && <p className={styles.fieldError}>{errors.bodyText}</p>}
-            </div>
+            )}
+          </Field>
 
-            <div className={styles.field}>
-              <label htmlFor="occurredAt" className={styles.label}>
-                When it happened
-              </label>
+          <Field label="When it happened" error={errors.occurredAt}>
+            {(control) => (
               <input
-                id="occurredAt"
+                {...control}
                 type="datetime-local"
                 className={styles.dateTime}
                 value={form.occurredAt}
-                aria-invalid={!!errors.occurredAt}
                 onChange={(e) => update('occurredAt', e.target.value)}
               />
-              {errors.occurredAt && <p className={styles.fieldError}>{errors.occurredAt}</p>}
-            </div>
-          </fieldset>
+            )}
+          </Field>
+        </fieldset>
 
-          <details className={styles.section}>
-            <summary className={styles.sectionTitle}>More details</summary>
-            <div className={styles.sectionBody}>
-              <div className={styles.field}>
-                <label htmlFor="setting" className={styles.label}>
-                  Setting
-                </label>
+        <details className={styles.section}>
+          <summary className={styles.sectionTitle}>More details</summary>
+          <div className={styles.sectionBody}>
+            <Field label="Setting">
+              {(control) => (
                 <select
-                  id="setting"
+                  {...control}
                   value={form.setting ?? ''}
                   onChange={(e) => update('setting', (e.target.value || null) as Setting | null)}
                 >
@@ -178,53 +164,52 @@ export function LogEntryPage() {
                     </option>
                   ))}
                 </select>
-              </div>
+              )}
+            </Field>
 
-              <div className={styles.field}>
-                <span className={styles.label} id="categories-label">
-                  Categories
-                </span>
-                <div className={styles.checks} role="group" aria-labelledby="categories-label">
-                  {CATEGORY_OPTIONS.map(([value, label]) => (
-                    <label key={value} className={styles.check}>
-                      <input
-                        type="checkbox"
-                        checked={form.categories.includes(value)}
-                        onChange={(e) =>
-                          update('categories', toggleCategory(form, value, e.target.checked))
-                        }
-                      />
-                      {label}
-                    </label>
-                  ))}
-                </div>
+            <div className={styles.field}>
+              <span className={styles.label} id="categories-label">
+                Categories
+              </span>
+              <div className={styles.checks} role="group" aria-labelledby="categories-label">
+                {CATEGORY_OPTIONS.map(([value, label]) => (
+                  <label key={value} className={styles.check}>
+                    <input
+                      type="checkbox"
+                      checked={form.categories.includes(value)}
+                      onChange={(e) =>
+                        update('categories', toggleCategory(form, value, e.target.checked))
+                      }
+                    />
+                    {label}
+                  </label>
+                ))}
               </div>
+            </div>
 
-              <div className={styles.field}>
-                <span className={styles.label} id="severity-label">
-                  Severity
-                </span>
-                <div className={styles.segments} role="radiogroup" aria-labelledby="severity-label">
-                  {[null, ...SEVERITIES].map((value) => (
-                    <label key={value ?? 'none'} className={styles.segment}>
-                      <input
-                        type="radio"
-                        name="severity"
-                        checked={form.severity === value}
-                        onChange={() => update('severity', value)}
-                      />
-                      {value ?? 'Not set'}
-                    </label>
-                  ))}
-                </div>
+            <div className={styles.field}>
+              <span className={styles.label} id="severity-label">
+                Severity
+              </span>
+              <div className={styles.segments} role="radiogroup" aria-labelledby="severity-label">
+                {[null, ...SEVERITIES].map((value) => (
+                  <label key={value ?? 'none'} className={styles.segment}>
+                    <input
+                      type="radio"
+                      name="severity"
+                      checked={form.severity === value}
+                      onChange={() => update('severity', value)}
+                    />
+                    {value ?? 'Not set'}
+                  </label>
+                ))}
               </div>
+            </div>
 
-              <div className={styles.field}>
-                <label htmlFor="source" className={styles.label}>
-                  How I know
-                </label>
+            <Field label="How I know">
+              {(control) => (
                 <select
-                  id="source"
+                  {...control}
                   value={form.source ?? ''}
                   onChange={(e) => update('source', (e.target.value || null) as Source | null)}
                 >
@@ -235,126 +220,119 @@ export function LogEntryPage() {
                     </option>
                   ))}
                 </select>
-              </div>
-
-              {form.source === 'secondhand' && (
-                <div className={styles.field}>
-                  {form.toldById !== null ? (
-                    <>
-                      <span className={styles.label}>Who told me</span>
-                      <ChosenPerson
-                        person={person(form.toldById)}
-                        onChange={() => update('toldById', null)}
-                      />
-                    </>
-                  ) : (
-                    <PersonPicker
-                      label="Who told me"
-                      {...pickerProps}
-                      onPick={(p) => update('toldById', p.id)}
-                    />
-                  )}
-                </div>
               )}
+            </Field>
 
+            {form.source === 'secondhand' && (
               <div className={styles.field}>
-                <PeopleChips
-                  people={form.involvedIds.map(person)}
-                  onRemove={(id) => removePerson('involvedIds', id)}
-                />
-                <PersonPicker
-                  label="Others involved"
-                  {...pickerProps}
-                  onPick={(p) => addPerson('involvedIds', p)}
-                />
+                {form.toldById !== null ? (
+                  <>
+                    <span className={styles.label}>Who told me</span>
+                    <ChosenPerson
+                      person={person(form.toldById)}
+                      onChange={() => update('toldById', null)}
+                    />
+                  </>
+                ) : (
+                  <PersonPicker
+                    label="Who told me"
+                    {...pickerProps}
+                    onPick={(p) => update('toldById', p.id)}
+                  />
+                )}
               </div>
+            )}
 
-              <div className={styles.field}>
-                <PeopleChips
-                  people={form.witnessIds.map(person)}
-                  onRemove={(id) => removePerson('witnessIds', id)}
-                />
-                <PersonPicker
-                  label="Witnesses"
-                  {...pickerProps}
-                  onPick={(p) => addPerson('witnessIds', p)}
-                />
-              </div>
+            <div className={styles.field}>
+              <PeopleChips
+                people={form.involvedIds.map(person)}
+                onRemove={(id) => removePerson('involvedIds', id)}
+              />
+              <PersonPicker
+                label="Others involved"
+                {...pickerProps}
+                onPick={(p) => addPerson('involvedIds', p)}
+              />
+            </div>
 
-              <div className={styles.field}>
-                <label htmlFor="quotes" className={styles.label}>
-                  Exact words, one quote per line
-                </label>
+            <div className={styles.field}>
+              <PeopleChips
+                people={form.witnessIds.map(person)}
+                onRemove={(id) => removePerson('witnessIds', id)}
+              />
+              <PersonPicker
+                label="Witnesses"
+                {...pickerProps}
+                onPick={(p) => addPerson('witnessIds', p)}
+              />
+            </div>
+
+            <Field label="Exact words, one quote per line">
+              {(control) => (
                 <textarea
-                  id="quotes"
+                  {...control}
                   rows={3}
                   value={form.quotes}
                   onChange={(e) => update('quotes', e.target.value)}
                 />
-              </div>
+              )}
+            </Field>
 
-              <div className={styles.field}>
-                <span className={styles.label} id="feedback-label">
-                  Was any actionable or positive feedback given?
-                </span>
-                <div className={styles.segments} role="radiogroup" aria-labelledby="feedback-label">
-                  {FEEDBACK_OPTIONS.map(([value, label]) => (
-                    <label key={label} className={styles.segment}>
-                      <input
-                        type="radio"
-                        name="actionableFeedback"
-                        checked={form.actionableFeedback === value}
-                        onChange={() => update('actionableFeedback', value)}
-                      />
-                      {label}
-                    </label>
-                  ))}
-                </div>
+            <div className={styles.field}>
+              <span className={styles.label} id="feedback-label">
+                Was any actionable or positive feedback given?
+              </span>
+              <div className={styles.segments} role="radiogroup" aria-labelledby="feedback-label">
+                {FEEDBACK_OPTIONS.map(([value, label]) => (
+                  <label key={label} className={styles.segment}>
+                    <input
+                      type="radio"
+                      name="actionableFeedback"
+                      checked={form.actionableFeedback === value}
+                      onChange={() => update('actionableFeedback', value)}
+                    />
+                    {label}
+                  </label>
+                ))}
               </div>
             </div>
-          </details>
+          </div>
+        </details>
 
-          <details className={styles.section}>
-            <summary className={styles.sectionTitle}>Effect on me</summary>
-            <div className={styles.sectionBody}>
-              <div className={styles.field}>
-                <label htmlFor="impact" className={styles.label}>
-                  Impact on my work, career or wellbeing
-                </label>
+        <details className={styles.section}>
+          <summary className={styles.sectionTitle}>Effect on me</summary>
+          <div className={styles.sectionBody}>
+            <Field label="Impact on my work, career or wellbeing">
+              {(control) => (
                 <textarea
-                  id="impact"
+                  {...control}
                   rows={3}
                   value={form.impact}
                   onChange={(e) => update('impact', e.target.value)}
                 />
-              </div>
-              <div className={styles.field}>
-                <label htmlFor="feelings" className={styles.label}>
-                  How it made me feel
-                </label>
+              )}
+            </Field>
+            <Field label="How it made me feel">
+              {(control) => (
                 <textarea
-                  id="feelings"
+                  {...control}
                   rows={3}
                   value={form.feelings}
                   onChange={(e) => update('feelings', e.target.value)}
                 />
-              </div>
-            </div>
-          </details>
-
-          {errorMessage && (
-            <p className={styles.fieldError} role="alert">
-              {errorMessage}
-            </p>
-          )}
-
-          <div className={styles.actions}>
-            <Button type="submit" variant="primary" disabled={saving}>
-              {saving ? 'Saving…' : 'Save entry'}
-            </Button>
+              )}
+            </Field>
           </div>
-        </form>
-      </main>
+        </details>
+
+        {errorMessage && <Notice tone="error">{errorMessage}</Notice>}
+
+        <div className={styles.actions}>
+          <Button type="submit" variant="primary" disabled={saving}>
+            {saving ? 'Saving…' : 'Save entry'}
+          </Button>
+        </div>
+      </form>
     </>
   );
 }
@@ -375,10 +353,10 @@ function ChosenPerson({
   return (
     <p className={styles.chosen}>
       {person && (
-        <span className={styles.chip}>
+        <Chip tone="accent">
           {person.displayName}
           {showContext && ` · ${person.context.displayName}`}
-        </span>
+        </Chip>
       )}
       <Button variant="quiet" onClick={onChange}>
         Change
@@ -401,16 +379,14 @@ function PeopleChips({
   return (
     <ul className={styles.chips}>
       {known.map((p) => (
-        <li key={p.id} className={styles.chip}>
-          {p.displayName}
-          <button
-            type="button"
-            className={styles.remove}
-            aria-label={`Remove ${p.displayName}`}
-            onClick={() => onRemove(p.id)}
+        <li key={p.id}>
+          <Chip
+            tone="accent"
+            removeLabel={`Remove ${p.displayName}`}
+            onRemove={() => onRemove(p.id)}
           >
-            ×
-          </button>
+            {p.displayName}
+          </Chip>
         </li>
       ))}
     </ul>

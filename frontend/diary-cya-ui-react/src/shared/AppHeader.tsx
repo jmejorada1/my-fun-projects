@@ -1,4 +1,4 @@
-import { Link, useNavigate } from 'react-router';
+import { NavLink, useNavigate } from 'react-router';
 import { clearCurrentUser, useCurrentUser } from '../core/session';
 import { Button } from './ui/Button';
 import styles from './AppHeader.module.css';
@@ -14,10 +14,14 @@ export function AppHeader() {
 
   return (
     <header className={styles.toolbar}>
-      <nav className={styles.nav}>
-        <Link to="/" className={styles.title}>
-          CYA Diary
-        </Link>
+      <span className={styles.title}>CYA Diary</span>
+      <nav className={styles.nav} aria-label="Main">
+        <NavLink to="/" end className={styles.link}>
+          Timeline
+        </NavLink>
+        <NavLink to="/entries/new" className={styles.link}>
+          Log entry
+        </NavLink>
       </nav>
       <span className={styles.user}>
         {user && <span className={styles.username}>{user.username}</span>}
