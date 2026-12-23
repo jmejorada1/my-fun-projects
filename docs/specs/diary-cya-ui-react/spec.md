@@ -992,6 +992,8 @@ only BLOCKING one. Write answers after **Answer:**.
   > **Answer:** keep default
   >
   > Note (2026-12-08): quit-habit hasn't started, so these defaults stand, and this is the repo's first React app. Pin current stable versions at scaffold time.
+  >
+  > Follow-up (2026-12-22): styling changes from "no component library" to [React Aria Components](https://react-spectrum.adobe.com/react-aria/) under the app's own CSS modules, chosen by a spike ([look and feel plan §4.4](../diary-cya-ui-react-look-and-feel/plan.md#44-u2-results)). Only `src/shared/ui/` and the person picker import it. The rest of the stack stands.
 
 - <a id="q11"></a>**Q11. Order with quit-habit.** This app and
   [quit-habit](../quit-habit-ui-react/spec.md) both add a React app, a
