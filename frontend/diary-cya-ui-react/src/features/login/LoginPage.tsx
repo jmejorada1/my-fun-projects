@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router';
 import { findUserByUsername, registerUser } from '../../api/users';
 import { AppHttpError, messageOf } from '../../core/http';
 import { setCurrentUser } from '../../core/session';
+import { Button } from '../../shared/ui/Button';
 import styles from './LoginPage.module.css';
 
 const USERNAME_MAX = 64;
@@ -106,13 +107,13 @@ export function LoginPage() {
           </p>
         )}
 
-        <button type="submit" disabled={submitting}>
+        <Button type="submit" variant="primary" className={styles.submit} disabled={submitting}>
           {submitLabel(registering, submitting)}
-        </button>
+        </Button>
         {registering && (
-          <button type="button" className={styles.link} onClick={useAnotherUsername}>
+          <Button variant="quiet" onClick={useAnotherUsername}>
             Use a different username
-          </button>
+          </Button>
         )}
       </form>
     </main>

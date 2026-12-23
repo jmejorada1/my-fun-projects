@@ -1,5 +1,6 @@
-import { CATEGORIES, SETTINGS, SOURCES } from '../../diary/diary-schema';
+import { CATEGORIES, SETTINGS, SEVERITIES, SOURCES, type Severity } from '../../diary/diary-schema';
 import { type DiaryEntry, type Person, daysLate, needsDetails } from '../../diary/timeline';
+import { Button } from '../../shared/ui/Button';
 import styles from './EntryCard.module.css';
 
 interface EntryCardProps {
@@ -30,12 +31,12 @@ export function EntryCard({ entry, people, deleting, onDelete }: EntryCardProps)
   return (
     <article className={styles.card}>
       <header className={styles.header}>
-        <div className={styles.row}>
-          <strong>{name(entry.personId)}</strong>
+        <div className={styles.who}>
+          <strong className={styles.name}>{name(entry.personId)}</strong>
           {person && <span className={styles.muted}>· {person.context.displayName}</span>}
           {data.setting && <span className={styles.muted}>· {SETTINGS[data.setting]}</span>}
         </div>
-        <div className={styles.row}>
+        <div className={styles.when}>
           <time dateTime={data.occurredAt}>{formatDateTime(data.occurredAt)}</time>
           {late !== null && (
             <span className={styles.badge} title={`Recorded ${formatDateTime(entry.createdAt)}`}>
@@ -57,7 +58,7 @@ export function EntryCard({ entry, people, deleting, onDelete }: EntryCardProps)
               {CATEGORIES[c]}
             </li>
           ))}
-          {data.severity && <li className={styles.chip}>Severity {data.severity}/5</li>}
+          {data.severity && <SeverityMeter level={data.severity} />}
         </ul>
       )}
 
@@ -116,18 +117,27 @@ export function EntryCard({ entry, people, deleting, onDelete }: EntryCardProps)
         </details>
       )}
 
-      <footer className={styles.header}>
+      <footer className={styles.footer}>
         <span className={styles.muted}>Recorded {formatDateTime(entry.createdAt)}</span>
-        <button
-          type="button"
-          className={styles.delete}
-          disabled={deleting}
-          onClick={() => onDelete(entry)}
-        >
+        <Button variant="quietDanger" disabled={deleting} onClick={() => onDelete(entry)}>
           {deleting ? 'Deleting…' : 'Delete'}
-        </button>
+        </Button>
       </footer>
     </article>
+  );
+}
+
+/** The level as text, with a meter beside it that adds nothing for a screen reader. */
+function SeverityMeter({ level }: { level: Severity }) {
+  return (
+    <li className={styles.severity}>
+      <span className={styles.meter} aria-hidden="true">
+        {SEVERITIES.map((n) => (
+          <span key={n} data-filled={n <= level || undefined} />
+        ))}
+      </span>
+      Severity {level}/5
+    </li>
   );
 }
 

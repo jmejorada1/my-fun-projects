@@ -1,5 +1,6 @@
 import { Link, useNavigate } from 'react-router';
 import { clearCurrentUser, useCurrentUser } from '../core/session';
+import { Button } from './ui/Button';
 import styles from './AppHeader.module.css';
 
 export function AppHeader() {
@@ -20,9 +21,7 @@ export function AppHeader() {
       </nav>
       <span className={styles.user}>
         {user && <span className={styles.username}>{user.username}</span>}
-        <button type="button" onClick={logOut}>
-          Log out
-        </button>
+        <Button onClick={logOut}>Log out</Button>
       </span>
     </header>
   );

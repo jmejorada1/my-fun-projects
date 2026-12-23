@@ -11,12 +11,15 @@ import {
   newestFirst,
 } from '../../diary/timeline';
 import { AppHeader } from '../../shared/AppHeader';
+import { Button, buttonClassName } from '../../shared/ui/Button';
+import { ConfirmDialog } from '../../shared/ui/ConfirmDialog';
 import { EntryCard } from './EntryCard';
 import styles from './TimelinePage.module.css';
 
 /** Spec Q4: deleting is allowed, but the user is told what it costs. */
+export const DELETE_TITLE = 'Delete this entry and its responses?';
 export const DELETE_WARNING =
-  'Delete this entry and its responses? It disappears from the diary but stays in the database. ' +
+  'It disappears from the diary but stays in the database. ' +
   'A record that can lose entries is weaker evidence, so prefer adding details or a correction.';
 
 const CATEGORY_OPTIONS = Object.entries(CATEGORIES) as [Category, string][];
@@ -27,6 +30,7 @@ export function TimelinePage() {
   const diary = useDiary();
   const [filters, setFilters] = useState(NO_FILTERS);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<DiaryEntry | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const visible = filterEntries(newestFirst(diary.entries), filters, diary.peopleById);
@@ -38,10 +42,14 @@ export function TimelinePage() {
     setFilters((f) => ({ ...f, [key]: value }));
   }
 
-  async function deleteEntry(entry: DiaryEntry) {
-    if (deletingId !== null || !window.confirm(DELETE_WARNING)) {
-      return;
+  function askToDelete(entry: DiaryEntry) {
+    if (deletingId === null) {
+      setPendingDelete(entry);
     }
+  }
+
+  async function deleteEntry(entry: DiaryEntry) {
+    setPendingDelete(null);
     setDeletingId(entry.id);
     setDeleteError(null);
     try {
@@ -78,7 +86,7 @@ export function TimelinePage() {
                 entry={entry}
                 people={diary.peopleById}
                 deleting={deletingId === entry.id}
-                onDelete={deleteEntry}
+                onDelete={askToDelete}
               />
             </li>
           ))}
@@ -93,7 +101,7 @@ export function TimelinePage() {
       <main className={styles.timeline}>
         <div className={styles.heading}>
           <h1>Timeline</h1>
-          <Link to="/entries/new" className={styles.button}>
+          <Link to="/entries/new" className={buttonClassName('primary')}>
             Log entry
           </Link>
         </div>
@@ -105,6 +113,7 @@ export function TimelinePage() {
         >
           <input
             type="search"
+            className={styles.search}
             placeholder="Search entries"
             aria-label="Search entries"
             value={filters.text}
@@ -146,7 +155,7 @@ export function TimelinePage() {
               </option>
             ))}
           </select>
-          <label>
+          <label className={styles.date}>
             From
             <input
               type="date"
@@ -154,7 +163,7 @@ export function TimelinePage() {
               onChange={(e) => setFilter('from', e.target.value || null)}
             />
           </label>
-          <label>
+          <label className={styles.date}>
             To
             <input
               type="date"
@@ -163,9 +172,9 @@ export function TimelinePage() {
             />
           </label>
           {filtering && (
-            <button type="button" onClick={() => setFilters(NO_FILTERS)}>
+            <Button variant="quiet" className={styles.clear} onClick={() => setFilters(NO_FILTERS)}>
               Clear filters
-            </button>
+            </Button>
           )}
         </form>
 
@@ -183,6 +192,15 @@ export function TimelinePage() {
 
         {renderEntries()}
       </main>
+
+      <ConfirmDialog
+        isOpen={pendingDelete !== null}
+        title={DELETE_TITLE}
+        message={DELETE_WARNING}
+        confirmLabel="Delete entry"
+        onConfirm={() => pendingDelete && deleteEntry(pendingDelete)}
+        onCancel={() => setPendingDelete(null)}
+      />
     </>
   );
 }

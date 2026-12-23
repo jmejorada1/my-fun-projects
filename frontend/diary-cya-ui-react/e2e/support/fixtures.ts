@@ -29,16 +29,16 @@ export function entryCard(page: Page, bodyText: string): Locator {
 
 /** Clicks Delete on the card and answers the warning. The one place that knows how it asks. */
 export async function confirmDelete(card: Locator, accept: boolean): Promise<void> {
-  card.page().once('dialog', (dialog) => (accept ? dialog.accept() : dialog.dismiss()));
   await card.getByRole('button', { name: 'Delete' }).click();
+  const dialog = card.page().getByRole('alertdialog');
+  await dialog.getByRole('button', { name: accept ? 'Delete entry' : 'Cancel' }).click();
+  await expect(dialog).toHaveCount(0);
 }
 
 /** Picks an existing person in the picker whose input has this label. */
 export async function pickPerson(page: Page, label: string, person: Person): Promise<void> {
   await page.getByLabel(label, { exact: true }).fill(person.displayName);
-  await page
-    .getByRole('button', { name: `${person.displayName} ${person.context.displayName}` })
-    .click();
+  await page.getByRole('option', { name: person.displayName, exact: true }).click();
 }
 
 /** `YYYY-MM-DDTHH:mm` in UTC, the config's browser timezone, for a datetime-local input. */

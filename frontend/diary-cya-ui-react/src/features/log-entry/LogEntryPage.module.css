@@ -1,110 +1,187 @@
-.logEntry {
-  max-width: 40rem;
+.page {
+  max-width: var(--page-width);
   margin: 0 auto;
-  padding: 1rem;
+  padding: var(--space-6) var(--space-4) var(--space-7);
 }
 
-.form,
-.form fieldset,
-.form details {
+.intro {
+  margin-bottom: var(--space-5);
+}
+
+.subtitle {
+  margin: var(--space-2) 0 0;
+  color: var(--muted);
+}
+
+.form {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: var(--space-4);
 }
 
-.form fieldset {
-  border: none;
-  padding: 0;
+.section {
   margin: 0;
+  min-width: 0;
+  padding: var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+fieldset.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.sectionTitle {
+  padding: 0;
+  font-family: var(--font-serif);
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+fieldset.section > .sectionTitle {
+  float: left;
+  width: 100%;
+  margin-bottom: var(--space-1);
+}
+
+details.section > .sectionTitle {
+  cursor: pointer;
+}
+
+.sectionBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
   min-width: 0;
 }
 
-.form legend {
-  font-weight: 600;
-  margin-bottom: 0.5rem;
+.label {
+  font-weight: 500;
 }
 
-.form details {
-  border-top: 1px solid var(--border);
-  padding-top: 0.75rem;
-  margin-top: 0.5rem;
+.dateTime {
+  align-self: flex-start;
 }
 
-.form summary {
-  cursor: pointer;
-  font-weight: 600;
+.checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: var(--space-2) var(--space-4);
 }
 
-.form label,
-.groupLabel {
-  margin-top: 0.5rem;
-}
-
-.options,
-.inline {
+.check {
   display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
+  align-items: flex-start;
+  gap: var(--space-2);
 }
 
-.inline {
-  flex-direction: row;
+.check input {
+  margin-top: 0.2rem;
+  flex: none;
+}
+
+.segments {
+  display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
+  gap: var(--space-2);
 }
 
-.form .option {
-  margin: 0;
-  display: flex;
+.segment {
+  display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: var(--space-2);
+  min-height: 2.5rem;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.segment:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.segment:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .chosen {
-  margin: 0;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
+  margin: 0;
 }
 
 .chips {
-  list-style: none;
-  margin: 0;
-  padding: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
-  padding: 0.15rem 0.6rem;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface-muted);
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
   overflow-wrap: anywhere;
 }
 
-.link {
-  padding: 0 0.25rem;
-  background: none;
+.remove {
+  min-width: 1.75rem;
+  min-height: 1.75rem;
+  padding: 0;
   border: none;
-  color: var(--accent);
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--muted);
+  font-size: var(--text-lg);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.remove:hover {
+  color: var(--text);
 }
 
 .fieldError {
-  color: var(--danger);
   margin: 0;
-  font-size: 0.9rem;
+  color: var(--danger);
+  font-size: var(--text-sm);
 }
 
 .actions {
-  margin-top: 1rem;
+  display: flex;
+  justify-content: flex-end;
 }
 
-.form input[type='text'],
-.form input[type='datetime-local'] {
-  width: 100%;
+@media (max-width: 40rem) {
+  .page {
+    padding: var(--space-5) var(--space-3) var(--space-6);
+  }
+
+  .section {
+    padding: var(--space-4);
+  }
+
+  .actions > * {
+    width: 100%;
+  }
 }
