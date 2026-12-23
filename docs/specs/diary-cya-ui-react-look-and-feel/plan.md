@@ -225,7 +225,7 @@ B goes ahead to U3 unless it fails 2, 3 or 6, or the screenshots still
 don't look right after a design pass. Then C is spiked the same way, and
 the better of the two goes ahead.
 
-The results go into a table in this plan, under a new §4.3.
+The results are in [§4.4](#44-u2-results).
 
 ### 4.2 Keeping a later switch cheap
 
@@ -245,6 +245,89 @@ components and turning the tokens into a Mantine theme: a phase of its
 own, but not a rewrite of the app. Moving to D would cost more, since
 Tailwind replaces every CSS module.
 
+### 4.3 Design direction
+
+From [Q2](#q2): calm, like a private journal, with no reference app.
+These hold whichever library carries them.
+
+- **Quiet by default.** Warm paper neutrals and one ink-blue accent. Red
+  only for actions that destroy something, and even there a quiet text
+  button until the dialog asks.
+- **Writing first.** Entry text and headings use the system serif;
+  controls and labels use the system sans ([Q7](#q7)). Nothing is
+  downloaded.
+- **One column of reading width** (46rem), with labels above their
+  fields and sections as cards. Optional sections fold away.
+- **Never color alone.** Severity shows dots *and* "Severity N/5";
+  badges have text.
+- **Focus always visible:** a 2px accent ring on `:focus-visible`.
+- **Light and dark** from `prefers-color-scheme`, with the same tokens.
+- **Touch-sized targets:** controls at least 2.75rem tall.
+
+Token values, as tried in the spike (`src/index.css`):
+
+| Token | Light | Dark |
+|---|---|---|
+| `--bg` / `--surface` / `--surface-muted` | `#f7f5f1` / `#ffffff` / `#efebe4` | `#171614` / `#211f1c` / `#2b2925` |
+| `--text` / `--muted` | `#24211d` / `#625c54` | `#ebe8e3` / `#a8a197` |
+| `--border` / `--border-strong` | `#ddd7ce` / `#b9b1a5` | `#3a3732` / `#5a554d` |
+| `--accent` / `--accent-soft` | `#2f5d8a` / `#e3ebf3` | `#93b6dc` / `#24313f` |
+| `--danger` / `--danger-soft` | `#a3271f` / `#f6e4e1` | `#f0a49c` / `#3b2522` |
+
+- Fonts: `--font-sans` is `system-ui`; `--font-serif` is `ui-serif`,
+  then Georgia.
+- Type scale: 0.875, 1, 1.125, 1.375 and 1.875rem.
+- Spacing: 0.25, 0.5, 0.75, 1, 1.5, 2 and 3rem.
+- Radius: 6px, 10px and pill.
+- Breakpoint: 40rem (custom properties can't be used in media queries).
+
+### 4.4 U2 results
+
+Spike B, on the throwaway branch
+[`react-diary-u2-spike-rac`](https://github.com/jmejorada1/my-fun-projects/tree/react-diary-u2-spike-rac),
+judged on 2026-12-22 against `main` at `da9494b`. It used
+`react-aria-components` 1.23.0, which supports React 19. It restyled
+every screen, not only the three that [§4.1](#41-how-a-spike-is-judged)
+asks for, so that Login and the header weren't left looking out of place
+in the screenshots. It added Button and
+ConfirmDialog in `src/shared/ui/`. Screenshots of `main` and the spike
+are on that branch, in
+[`u2-spike-screenshots/`](https://github.com/jmejorada1/my-fun-projects/tree/react-diary-u2-spike-rac/docs/specs/diary-cya-ui-react-look-and-feel/u2-spike-screenshots).
+
+| # | Criterion | Result |
+|---|---|---|
+| 1 | Looks | Pass after one design pass (Delete made a quiet text button). All four variants of every screen, plus the delete dialog and the open picker, reviewed. Open: the filter panel takes most of the first phone screen, which is left to U4's fold-away filter bar |
+| 2 | Behavior | Pass. 48/48 Playwright runs, including 3 new keyboard tests. No test body changed. Two helpers changed, not one: `confirmDelete` for the dialog, and `pickPerson`, because matches are now listbox options rather than buttons. Keyboard and log-entry suites passed 4 times in a row (64/64) |
+| 3 | Accessibility | Pass. Axe found no violations of any impact on Login, Timeline, Log entry or the delete dialog, at both widths, light and dark. Keyboard only: the picker (type, arrow, Enter), the filters (Tab through, Enter on Clear) and the dialog (focus starts on Cancel and is trapped; Escape closes and returns focus to Delete) |
+| 4 | Code | +799/−420 lines in non-spec `src/` (CSS +477/−195), plus 198 new lines in `src/shared/ui/`. Screens keep CSS modules and the app `CLAUDE.md` rules. Specs: 162/162 pass in jsdom with no polyfills; 2 spec files changed (+27/−20) for markup changed on purpose (`window.confirm` became a dialog, picker buttons became options) |
+| 5 | Cost | +12 packages. `security-scan.sh` passes (Semgrep clean; osv lists only the existing dev-only `minimatch` under Stryker). Gzipped JS 89.98 → 138.48 kB (+48.5 kB, +54%); CSS 1.59 → 3.14 kB, all our own CSS |
+| 6 | Real data | Pass with one hash. No requests leave localhost. Under a strict CSP only one thing is blocked: React Aria's `usePress` adds one constant inline `<style>` (`touch-action`). `style-src 'self' 'sha256-38RhXrc7EdReTKsOm23ZPOCUgniTUUcjky8QOOrQx6o='` clears it, and a nonce through `<meta property="csp-nonce">` would also work. It's a constant string, so the hash only changes if React Aria changes it, and the [Q8](#q8) CSP task should pin that with a test. `usePreventScroll` may add another on iOS touch; not seen in Chromium |
+
+**What the spike found**
+
+- **Picker: Autocomplete, not ComboBox.** React Aria's `ComboBox` was
+  tried first. It didn't open on `fill`, paste or autofill, only after a
+  keypress. Escape didn't close the list, and the two workarounds fought
+  each other. `Autocomplete` with a `TextField` and an inline `ListBox`
+  has no open state, so none of that comes up, and keyboard and screen
+  reader behavior come from React Aria. The "Add “name” as [context]"
+  row stays our own markup under the list.
+- **ConfirmDialog** (`ModalOverlay`, `Modal`, `Dialog` with
+  `role="alertdialog"`) replaces `window.confirm`, as [Q6](#q6) asked.
+  Focus trap, Escape and focus return took no code of ours.
+- **Size** is the main cost: the 48.5 kB comes from React Aria's
+  internals (focus, press and collection handling), not from our code.
+  For a private app on a local network that's acceptable. U3 checks
+  the size again as it adds components.
+- **A cheap switch still holds:** only `src/shared/ui/` and
+  `PersonPicker` import `react-aria-components`.
+
+**Decision:** B goes ahead to U3. It passes 2, 3 and 6, and the
+screenshots look right after one design pass, so C isn't spiked
+([§4.1](#41-how-a-spike-is-judged)). The spike's tokens, Button,
+ConfirmDialog and picker are the starting point for U3 and U4. They are
+rebuilt there with their own specs, not merged from the spike.
+
 ## 5. Phases
 
 Each phase is one branch and one PR, merged to `main` with the stack
@@ -253,8 +336,8 @@ working, under the main plan's
 
 | Phase | Adds | Status |
 |---|---|---|
-| [U1. Playwright on the current UI](#u1-playwright-on-the-current-ui) | The throwaway stack, the suite, CI | Implemented, CI run pending |
-| [U2. Styling evaluation](#u2-styling-evaluation) | Spike B (then C if needed), decision | Not started |
+| [U1. Playwright on the current UI](#u1-playwright-on-the-current-ui) | The throwaway stack, the suite, CI | Done (PR #39) |
+| [U2. Styling evaluation](#u2-styling-evaluation) | Spike B (then C if needed), decision | Done: B chosen, signed off 2026-12-22 |
 | [U3. Design foundation](#u3-design-foundation) | Tokens, shell, shared components, Login | Not started |
 | [U4. Restyle the timeline and log entry](#u4-restyle-the-timeline-and-log-entry) | The remaining screens | Not started |
 
@@ -308,7 +391,7 @@ image).
 - The design direction from [Q2](#q2) (calm, like a private journal; no
   reference app), written into this plan as a short list of principles
   and the token values, before the spike starts.
-- The PR merges only docs: §4.3 with the results and screenshots
+- The PR merges only docs: [§4.3](#43-design-direction) and [§4.4](#44-u2-results) with the results and screenshots
   linked from the PR, the decision as a follow-up note on spec
   [Q10](../diary-cya-ui-react/spec.md#q10), and a note on quit-habit's
   [Q14](../quit-habit-ui-react/spec.md#11-open-questions).
