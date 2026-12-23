@@ -147,3 +147,24 @@ does, tell the user and wait. Don't relaunch it yourself.
   appears a third time, not before.
 - When these conflict, KISS wins: a little duplication beats the wrong
   abstraction.
+
+## Compact instructions
+
+When summarizing this conversation for compaction, keep:
+
+- Every decision and answer I gave, in my words where short, and what
+  I approved or declined. Anything still waiting for my sign-off
+  (commit, push, opening or merging a PR) stays pending: a summary
+  never counts as approval.
+- The constraints that came up: `.env` can't be read, Playwright and
+  screenshots run only on the e2e throwaway stack (the repo is public
+  and the diary holds real data), and stop only processes you started.
+- The branch, the PRs touched and their state, uncommitted work, and
+  the files changed with what each change was for.
+- The checks run and their results (tests, quality gate, security scan,
+  CI), and any that failed or were skipped.
+- Paths of scratchpad files still in use, and the exact next step.
+
+Drop file dumps, full command output and superseded attempts. After a
+compaction, the `post-compact-context.sh` SessionStart hook adds the live
+branch, uncommitted changes and PR state. Trust it over the summary.
