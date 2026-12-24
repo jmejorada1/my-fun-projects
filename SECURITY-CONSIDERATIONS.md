@@ -67,6 +67,12 @@ Roughly in priority order:
    exposing the app anywhere real.
 9. **Unbounded post/reply bodies.** `bodyText` is `@NotBlank` with no
    `@Size` cap, on a bare `TEXT` column: a minor storage/DoS concern.
+   `data` is capped at 32 KB as JSON since edit history landed
+   ([`design-spec.md`](backend/posts/docs/design-spec.md#2-decision-log)
+   decision #13), but `bodyText` still isn't
+   ([diary spec Q12](docs/specs/diary-cya-ui-react/spec.md#q12)). Each
+   edit now also keeps a copy of the old version in `post_revision`, so
+   repeated edits of a large body grow the table.
 10. ~~**No dependency vulnerability scanning.**~~ Done since this review:
     CI (`.github/workflows/quality.yml`) runs `scripts/quality/security-scan.sh`
     (Semgrep + osv-scanner) on every PR.

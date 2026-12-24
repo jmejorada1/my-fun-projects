@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_API_BASE_URL } from '../core/config';
 import { fetchCall, jsonResponse, stubFetch } from '../test/fetch';
 import { pageResponse } from '../test/fixtures';
-import { createTopLevelPost, deletePost, listAllPostsByUser } from './posts';
+import {
+  createTopLevelPost,
+  deletePost,
+  listAllPostsByUser,
+  listRevisions,
+  updatePost,
+} from './posts';
 
 describe('posts API', () => {
   it("loads every page of the user's posts", async () => {
@@ -32,6 +38,30 @@ describe('posts API', () => {
       bodyText: 'What happened',
       data: { kind: 'entry' },
     });
+  });
+
+  it('edits a post, sending its whole data', async () => {
+    const fetchMock = stubFetch(jsonResponse({ id: 3, revision: 2 }));
+
+    await updatePost(3, 5, 'Edited', { kind: 'entry', severity: 4 });
+
+    const { url, init } = fetchCall(fetchMock);
+    expect(url).toBe(`${DEFAULT_API_BASE_URL}/posts/3`);
+    expect(init.method).toBe('PATCH');
+    expect(JSON.parse(String(init.body))).toEqual({
+      userId: 5,
+      bodyText: 'Edited',
+      data: { kind: 'entry', severity: 4 },
+    });
+  });
+
+  it("loads a post's earlier versions", async () => {
+    const fetchMock = stubFetch(jsonResponse([{ revisionNumber: 1 }]));
+
+    const revisions = await listRevisions(3);
+
+    expect(revisions).toEqual([{ revisionNumber: 1 }]);
+    expect(fetchCall(fetchMock).url).toBe(`${DEFAULT_API_BASE_URL}/posts/3/revisions`);
   });
 
   it('deletes a post', async () => {

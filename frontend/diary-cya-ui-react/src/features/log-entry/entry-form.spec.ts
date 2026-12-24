@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { DiaryDataError, type Severity } from '../../diary/diary-schema';
+import { diaryEntry } from '../../test/fixtures';
 import {
   type EntryForm,
+  editEntryForm,
+  editedEntryData,
+  hasEffect,
+  hasMoreDetails,
   newEntryForm,
   peopleOnForm,
   toEntryData,
@@ -110,4 +115,115 @@ describe('toggleCategory', () => {
     expect(toggleCategory(withHostile, 'hostile', true)).toEqual(['hostile']);
     expect(toggleCategory(withHostile, 'hostile', false)).toEqual([]);
   });
+});
+
+describe('editing a saved entry', () => {
+  const saved = diaryEntry(
+    { personId: 10, bodyText: 'Rejected the PR' },
+    {
+      occurredAt: '2026-11-20T19:30:27.123Z',
+      setting: 'code-review',
+      categories: ['devalued'],
+      severity: 3,
+      source: 'secondhand',
+      toldById: 12,
+      involvedIds: [11],
+      witnessIds: [13],
+      quotes: ['Start over.', 'No.'],
+      actionableFeedback: false,
+      impact: 'Lost two days',
+      feelings: 'Embarrassed',
+    },
+  );
+
+  it('fills the form from the entry', () => {
+    const edit = editEntryForm(saved);
+
+    expect(edit).toMatchObject({
+      personId: 10,
+      bodyText: 'Rejected the PR',
+      setting: 'code-review',
+      categories: ['devalued'],
+      severity: 3,
+      source: 'secondhand',
+      toldById: 12,
+      involvedIds: [11],
+      witnessIds: [13],
+      quotes: 'Start over.\nNo.',
+      actionableFeedback: false,
+      impact: 'Lost two days',
+      feelings: 'Embarrassed',
+    });
+    expect(edit.occurredAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
+  });
+
+  it('sends back the same data when nothing changed, the exact saved time included', () => {
+    expect(editedEntryData(editEntryForm(saved), saved)).toEqual(saved.data);
+  });
+
+  it('fills a sparse entry with empty values', () => {
+    const edit = editEntryForm(diaryEntry());
+
+    expect(edit).toMatchObject({
+      setting: null,
+      severity: null,
+      source: null,
+      toldById: null,
+      quotes: '',
+      actionableFeedback: null,
+      impact: '',
+      feelings: '',
+    });
+  });
+
+  it('saves a changed time from the input', () => {
+    const edit = { ...editEntryForm(saved), occurredAt: '2026-11-18T09:15' };
+
+    const data = editedEntryData(edit, saved);
+
+    expect(data.occurredAt).not.toBe(saved.data.occurredAt);
+    expect(new Date(data.occurredAt).getTime()).toBe(new Date('2026-11-18T09:15').getTime());
+  });
+
+  it('replaces the whole data, dropping a cleared field', () => {
+    const edit = { ...editEntryForm(saved), impact: '', severity: 5 as const };
+
+    const data = editedEntryData(edit, saved);
+
+    expect(data.impact).toBeUndefined();
+    expect(data.severity).toBe(5);
+    expect(data.feelings).toBe('Embarrassed');
+  });
+});
+
+describe('hasMoreDetails and hasEffect', () => {
+  it('are false for an empty form', () => {
+    expect(hasMoreDetails(form())).toBe(false);
+    expect(hasEffect(form())).toBe(false);
+  });
+
+  it.each<Partial<EntryForm>>([
+    { setting: 'chat' },
+    { categories: ['hostile'] },
+    { severity: 2 },
+    { source: 'written' },
+    { involvedIds: [1] },
+    { witnessIds: [1] },
+    { quotes: 'x' },
+    { actionableFeedback: false },
+  ])('hasMoreDetails is true with %o', (changes) => {
+    expect(hasMoreDetails(form(changes))).toBe(true);
+  });
+
+  it('ignores blank quotes and effect text', () => {
+    expect(hasMoreDetails(form({ quotes: '  ' }))).toBe(false);
+    expect(hasEffect(form({ impact: ' ', feelings: '' }))).toBe(false);
+  });
+
+  it.each<Partial<EntryForm>>([{ impact: 'x' }, { feelings: 'y' }])(
+    'hasEffect is true with %o',
+    (changes) => {
+      expect(hasEffect(form(changes))).toBe(true);
+    },
+  );
 });

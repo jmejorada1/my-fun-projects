@@ -34,6 +34,8 @@ export function diaryEntry(
     personId: ALEX.id,
     bodyText: 'Rejected the caching PR in review.',
     createdAt: '2026-11-20T19:35:00Z',
+    updatedAt: '2026-11-20T19:35:00Z',
+    revision: 1,
     data: entryData(data),
     ...overrides,
   };
@@ -68,6 +70,8 @@ export function postJson(entry: DiaryEntry) {
     bodyText: entry.bodyText,
     data: entry.data,
     createdAt: entry.createdAt,
+    updatedAt: entry.updatedAt,
+    revision: entry.revision,
   };
 }
 

@@ -1,5 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router';
 import { RequireAuth } from './core/RequireAuth';
+import { EntryDetailPage } from './features/entry-detail/EntryDetailPage';
+import { EditEntryPage } from './features/log-entry/EditEntryPage';
 import { LogEntryPage } from './features/log-entry/LogEntryPage';
 import { LoginPage } from './features/login/LoginPage';
 import { TimelinePage } from './features/timeline/TimelinePage';
@@ -18,6 +20,8 @@ export function App() {
       >
         <Route path="/" element={<TimelinePage />} />
         <Route path="/entries/new" element={<LogEntryPage />} />
+        <Route path="/entries/:id" element={<EntryDetailPage />} />
+        <Route path="/entries/:id/edit" element={<EditEntryPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

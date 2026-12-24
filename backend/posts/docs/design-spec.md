@@ -55,6 +55,7 @@ Confirmed decisions resolving gaps in the original `requirements.txt`:
 | 10 | Soft-deleting a `post` **cascades to its whole reply subtree**. | Replies are hidden along with the deleted post. |
 | 11 | Every table is scoped to a **domain** lookup table. `resource_category`/`post_type`/`app_user` own a `domain_id`; `resource`/`post`/`post_flag` get a *derived* `domain_id`, enforced by composite FKs, never client-set. | Unrelated domains share the schema without mixing data. Migrations `V7`–`V13`. |
 | 12 | `post_flag.score` range is **0–5**, not 1–5. `0` is an explicit "neutral" data point, distinct from having no flag of that type. | `V15__widen_post_flag_score_range.sql`. Aggregates like `/rankings` pull toward 0 when neutral flags are included, as intended. |
+| 13 | **Edits keep history.** `PATCH /posts/{id}` takes `bodyText` and an optional `data` that replaces the whole object (`null` or absent keeps it, `{}` clears it). An edit that changes either first copies the current version into `post_revision` and adds one to `post.revision`, in the same transaction; an edit that changes nothing records nothing. `data` is capped at 32 KB as JSON on create and edit. | The CYA diary needs a tamper-evident record ([its spec §4.6](../../../docs/specs/diary-cya-ui-react/spec.md#46-editable-data-and-revision-history)). Generic: any domain gets history. `V20__create_post_revision_table.sql`. |
 
 Engineering defaults added for consistency (revisit if unwanted):
 
@@ -83,6 +84,9 @@ Engineering defaults added for consistency (revisit if unwanted):
   from its resource; the author must be in the same domain.
 - **post_flag**: attaches a `post_type` + score (0–5) to a `post`. Domain
   derived from its post; the type must be in the same domain.
+- **post_revision**: an earlier version of a post's `body_text` and
+  `data`, kept by each edit that changed them. Domain derived from its
+  post.
 
 ## 4. Data Model
 
@@ -95,6 +99,7 @@ erDiagram
     RESOURCE ||--o{ POST : "is subject of"
     POST ||--o{ POST : "replies (parent_post_id)"
     POST ||--o{ POST_FLAG : "carries"
+    POST ||--o{ POST_REVISION : "keeps earlier versions"
     POST_TYPE ||--o{ POST_FLAG : classifies
     DOMAIN ||--o{ RESOURCE_CATEGORY : scopes
     DOMAIN ||--o{ POST_TYPE : scopes
@@ -160,9 +165,21 @@ erDiagram
         bigint domain_id FK "derived from resource_id"
         text body_text
         jsonb data
+        integer revision "starts at 1"
         timestamptz created_at
         timestamptz updated_at
         timestamptz deleted_at
+    }
+
+    POST_REVISION {
+        bigint id PK
+        bigint post_id FK
+        bigint domain_id FK "derived from post_id"
+        integer revision_number
+        text body_text
+        jsonb data
+        timestamptz created_at "when this version became current"
+        timestamptz superseded_at "when an edit replaced it"
     }
 
     POST_FLAG {
@@ -178,7 +195,8 @@ erDiagram
     }
 ```
 
-The derived `domain_id` on `resource`, `post` and `post_flag` is never
+The derived `domain_id` on `resource`, `post`, `post_flag` and
+`post_revision` is never
 client-set. Composite FKs (e.g. `resource (category_id, domain_id) →
 resource_category (id, domain_id)`) keep it equal to its source row's
 domain; the SQL is with each table in [§4.3](#43-table-definitions).
@@ -220,7 +238,8 @@ primary key stays `id` alone. These are `app_user`, `resource_category`,
 | name | varchar | NOT NULL, UNIQUE; machine key, e.g. `imdb/bigotry` |
 | display_name | varchar | NOT NULL |
 
-Seeds: `V7`, `V14`, `V17` (`imdb/bigotry`, `imdb/standard`).
+Seeds: `V7`, `V14`, `V17`, `V19` (`imdb`, `imdb/bigotry`, `imdb/standard`,
+`diary/cya`).
 
 **app_user**
 
@@ -283,6 +302,7 @@ Seeds are per domain: `V14`/`V16` for `imdb/bigotry`'s severity flags,
 | user_id | bigint | NOT NULL, FK → app_user.id (author) |
 | parent_post_id | bigint | NULLABLE, FK → post.id (NULL = top-level) |
 | body_text | text | NOT NULL |
+| revision | integer | NOT NULL DEFAULT 1; the current version's number (decision #13) |
 | deleted_at | timestamptz | Set when the author deletes the post |
 
 A reply shares its parent's resource, and a post's domain matches both its
@@ -331,6 +351,33 @@ CREATE UNIQUE INDEX uq_post_flag_active_post_type
 Flagging a type that already has an active flag updates its score instead
 of inserting a duplicate.
 
+**post_revision**
+
+An earlier version of a post, written by the edit that replaced it and
+never changed after (decision #13). Unlike the other tables it has no
+`updated_at`, `deleted_at` or `data` of its own: `data` here is the
+post's `data` as it was.
+
+| Column | Type | Constraints |
+|---|---|---|
+| id | bigint | PK |
+| post_id | bigint | NOT NULL, FK → post.id |
+| domain_id | bigint | NOT NULL; **derived from `post_id`** (composite FK below) |
+| revision_number | integer | NOT NULL, `UNIQUE (post_id, revision_number)`; the post's `revision` before the edit |
+| body_text | text | NOT NULL |
+| data | jsonb | |
+| created_at | timestamptz | NOT NULL; the post's `updated_at` before the edit |
+| superseded_at | timestamptz | NOT NULL; when the edit happened |
+
+```sql
+ALTER TABLE post_revision
+    ADD CONSTRAINT fk_post_revision_post_same_domain
+    FOREIGN KEY (post_id, domain_id) REFERENCES post (id, domain_id);
+```
+
+Two edits racing on the same post both try to write the same
+`revision_number`, so the unique constraint turns the second into a 409.
+
 ## 5. Business Rules Summary
 
 1. A post belongs to exactly one resource (directly, or via its thread's
@@ -340,9 +387,10 @@ of inserting a duplicate.
 3. A post has zero or more flags, each a `post_type` + 0–5 score
    (0 = neutral).
 4. A resource has exactly one category.
-5. Users can edit their own post in place (overwrites `body_text`, no
-   history) and soft-delete their own posts or flags. Nothing is ever
-   hard-deleted.
+5. Users can edit their own post's `body_text` and `data`; an edit that
+   changes either keeps the earlier version in `post_revision`
+   (decision #13). Users soft-delete their own posts or flags. Nothing is
+   ever hard-deleted.
 6. Soft-deleting a post cascades to its whole reply subtree.
 7. Every domain-scoped request carries `X-Domain`; a missing or unknown
    domain is rejected, never defaulted. No resource, post or flag can

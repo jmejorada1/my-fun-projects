@@ -74,6 +74,11 @@ public class Post {
     @JdbcTypeCode(SqlTypes.JSON)
     private Map<String, Object> data;
 
+    /** Starts at 1; each edit that changes {@code bodyText} or {@code data} adds one (design-spec.md decision #13). */
+    @Builder.Default
+    @Column(nullable = false)
+    private Integer revision = 1;
+
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;

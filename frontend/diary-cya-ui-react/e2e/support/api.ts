@@ -78,6 +78,23 @@ export class DiaryApi {
     );
   }
 
+  /** An edit, as the app sends it: the whole data. The API keeps the version it replaces. */
+  editEntry(postId: number, bodyText: string, input: EntryInput): Promise<{ revision: number }> {
+    return send(
+      this.request.patch(`${API_URL}/posts/${postId}`, {
+        headers: this.headers(),
+        data: { userId: this.user.id, bodyText, data: serializeEntry(input) },
+      }),
+    );
+  }
+
+  async revisionCount(postId: number): Promise<number> {
+    const revisions = await send<unknown[]>(
+      this.request.get(`${API_URL}/posts/${postId}/revisions`, { headers: this.headers() }),
+    );
+    return revisions.length;
+  }
+
   async postCount(): Promise<number> {
     const page = await send<{ totalElements: number }>(
       this.request.get(`${API_URL}/users/${this.user.id}/posts?size=1`, {

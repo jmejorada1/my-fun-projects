@@ -179,7 +179,8 @@ entities.
 | GET | `/posts/{postId}/replies` | Paginated direct replies (one level only) |
 | GET | `/posts/{postId}` | Get one post |
 | GET | `/users/{userId}/posts` | Paginated posts (top-level + replies) by that user, newest first |
-| PATCH | `/posts/{postId}` | Edit a post's body |
+| PATCH | `/posts/{postId}` | Edit a post's `bodyText` and, optionally, its whole `data`; a change keeps the earlier version ([`design-spec.md`](./design-spec.md) decision #13) |
+| GET | `/posts/{postId}/revisions` | A post's earlier versions, newest first |
 | DELETE | `/posts/{postId}` | Soft-delete a post and its reply subtree |
 | POST | `/posts/{postId}/flags` | Add or update a flag (upsert by type) |
 | GET | `/posts/{postId}/flags` | List active flags on a post |
@@ -207,7 +208,7 @@ com.jp.projects.posts
 ├── PostsApplication
 ├── config/          — SecurityConfig, OpenApiConfig, JpaAuditingConfig
 ├── entity/          — Domain, AppUser, ResourceCategory, Resource,
-│                       PostType, Post, PostFlag
+│                       PostType, Post, PostFlag, PostRevision
 ├── repository/      — one Spring Data JPA repository per entity,
 │                       every domain-owning lookup domain-scoped
 ├── service/         — DomainService, ResourceService,
@@ -219,6 +220,7 @@ com.jp.projects.posts
 │   ├── domain/ · post/ · postflag/ · posttype/
 │   ├── resource/ · category/ · ranking/ · user/
 ├── mapper/          — MapStruct entity → response DTO mappers
+├── validation/      — custom Bean Validation constraints (@PostDataSize)
 └── exception/       — EntityNotFoundException,
                         ForbiddenOperationException,
                         GlobalExceptionHandler
@@ -244,6 +246,7 @@ erDiagram
     RESOURCE ||--o{ POST : "is subject of"
     POST ||--o{ POST : "replies (parent_post_id)"
     POST ||--o{ POST_FLAG : carries
+    POST ||--o{ POST_REVISION : "keeps earlier versions"
     POST_TYPE ||--o{ POST_FLAG : classifies
 
     DOMAIN {
@@ -278,6 +281,13 @@ erDiagram
         bigint user_id FK
         bigint parent_post_id FK
         bigint domain_id FK "derived"
+        integer revision
+    }
+    POST_REVISION {
+        bigint id PK
+        bigint post_id FK
+        bigint domain_id FK "derived"
+        integer revision_number
     }
     POST_FLAG {
         bigint id PK
@@ -288,7 +298,7 @@ erDiagram
     }
 ```
 
-Schema history is 18 Flyway migrations in
+Schema history is 20 Flyway migrations in
 `src/main/resources/db/migration`:
 
 | Migrations | Change |
@@ -299,6 +309,8 @@ Schema history is 18 Flyway migrations in
 | `V15` | Widen `post_flag.score` to allow a neutral `0` |
 | `V17` | Seed `imdb/standard` |
 | `V18` | Search and ranking indexes |
+| `V19` | Seed `diary/cya` |
+| `V20` | `post_revision` and `post.revision`: edit history |
 
 ## 8. Multi-Domain Design
 

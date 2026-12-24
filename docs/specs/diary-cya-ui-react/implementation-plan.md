@@ -1,6 +1,6 @@
 # CYA Diary (React) — Implementation Plan
 
-**Spec:** [spec.md](spec.md)  ·  **Date:** 2026-11-24  ·  **Status:** Draft, for Phase 1 of the spec only. Since 2026-12-08 this is the main diary UI and is finished first ([Q21](spec.md#q21)). Phases 1–2 and the domain seed are already done by the Angular diary, so work starts with [Phase 3](#phase-3-domain-scaffold-and-login)'s UI part. Paused after Phase 4 (2026-12-16) for the [look and feel and Playwright plan](../diary-cya-ui-react-look-and-feel/plan.md), done 2026-12-22; Phase 5 is next.
+**Spec:** [spec.md](spec.md)  ·  **Date:** 2026-11-24  ·  **Status:** Draft, for Phase 1 of the spec only. Since 2026-12-08 this is the main diary UI and is finished first ([Q21](spec.md#q21)). Phases 1–2 and the domain seed are already done by the Angular diary, so work starts with [Phase 3](#phase-3-domain-scaffold-and-login)'s UI part. Paused after Phase 4 (2026-12-16) for the [look and feel and Playwright plan](../diary-cya-ui-react-look-and-feel/plan.md), done 2026-12-22. Phase 5 implemented 2026-12-22; Phase 6 is next.
 
 This plan splits the spec's Phase 1 tasks
 ([T1–T17](spec.md#6-implementation-tasks)) into eight phases. Each phase
@@ -47,8 +47,8 @@ service and quality-gate component `diary-ui-react`, port variable
 | [2. Backups and wipe guard](#phase-2-backups-and-wipe-guard) | `db-backup.sh`, `db-restore.sh`, the wipe guard | [T8, T9](spec.md#6-implementation-tasks) | No | — | — | Done by the Angular diary |
 | [3. Domain, scaffold and login](#phase-3-domain-scaffold-and-login) | `diary/cya` domain, the React app, login | [T1, T10, T16](spec.md#6-implementation-tasks), parts of [T7, T11, T17](spec.md#6-implementation-tasks) | Seed only | `V19` | — | Implemented, manual checks pending. Domain seed done by the Angular diary |
 | [4. Log entries and the timeline](#phase-4-log-entries-and-the-timeline) | Log, list, filter and delete entries | Parts of [T11–T14, T17](spec.md#6-implementation-tasks) | No | — | **Starts** (append-only) | Implemented, manual checks pending |
-| [5. Editing and history](#phase-5-editing-and-history) | Editable `data`, revisions, entry detail | [T3](spec.md#6-implementation-tasks), parts of [T6, T11, T14, T15](spec.md#6-implementation-tasks) | Yes | `V20` | Edits leave history | **Next** |
-| [6. Responses and tags](#phase-6-responses-and-tags) | Responses, tag groups, status, outcomes, lessons | Parts of [T11–T15](spec.md#6-implementation-tasks) | No | — | Full entry model, responses tracked | Not started |
+| [5. Editing and history](#phase-5-editing-and-history) | Editable `data`, revisions, entry detail | [T3](spec.md#6-implementation-tasks), parts of [T6, T11, T14, T15](spec.md#6-implementation-tasks) | Yes | `V20` | Edits leave history | Implemented, manual checks pending |
+| [6. Responses and tags](#phase-6-responses-and-tags) | Responses, tag groups, status, outcomes, lessons | Parts of [T11–T15](spec.md#6-implementation-tasks) | No | — | Full entry model, responses tracked | **Next** |
 | [7. Screenshots](#phase-7-screenshots) | Attachments in the API and the UI | [T4, T5](spec.md#6-implementation-tasks), parts of [T6, T11, T13–T15](spec.md#6-implementation-tasks) | Yes | `V21` | Evidence | Not started |
 | [8. People and rename](#phase-8-people-and-rename) | People pages with counts and lessons, renaming a person | [T2](spec.md#6-implementation-tasks), parts of [T11, T15, T17](spec.md#6-implementation-tasks) | Yes | — | Phase 1 complete | Not started |
 
@@ -408,6 +408,39 @@ behind ([N3](spec.md#2-requirements-traceability),
    open and edit normally (they start at revision 1).
 
 **Done when:** no edit can be made without leaving the earlier version.
+
+**Implementation notes (2026-12-22)**
+
+Choices the spec left open, made while building this phase:
+
+- `{}` is stored as given, an empty object, rather than turned into
+  `null`. A post whose `data` was `null` and is edited to `{}` records a
+  revision, since the stored value changed.
+- `GET /posts/{postId}/revisions` returns a plain list, not a page, like
+  `GET /posts/{postId}/flags`: a post has few revisions.
+- The 32 KB cap is a Bean Validation constraint, `@PostDataSize`, on the
+  `data` of every post request DTO, so it's a 400 with a per-field error
+  like the other checks.
+- Two edits racing on the same post: the second fails with a 409 from
+  `UNIQUE (post_id, revision_number)`. The diary doesn't send the
+  revision it edited, so it can't warn that another tab saved first.
+- Routes: `/entries/:id` (detail) and `/entries/:id/edit`. Each timeline
+  card links to its entry and shows "edited" once it has history.
+- The entry form is one `EntryEditor` component for logging and editing.
+  When editing, the person can't change ([§4.3](spec.md#43-domain-mapping))
+  and the sections that have values start open.
+- An edit sends the whole `data`, rebuilt from the form. A "when" the
+  user didn't touch keeps its saved string, since the minute-precision
+  input can't hold seconds or a `Z` offset, and re-serializing it would
+  record an edit nobody made.
+- History compares each earlier version with the one that replaced it,
+  field by field, as the detail page shows them, with "Before" and
+  "After" values. A version this app can't read shows its text only.
+  An edit that changed only something the app doesn't show (an unknown
+  field, say) says so.
+- `diary/entry-fields.ts` and `diary/history.ts` are new, not copied:
+  the Angular diary never reached editing. They're plain TypeScript, like
+  the rest of `diary/`.
 
 ---
 
