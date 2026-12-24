@@ -2,7 +2,9 @@ import { useId, useState } from 'react';
 import { Link } from 'react-router';
 import { messageOf } from '../../core/http';
 import { useDiary } from '../../core/useDiary';
-import { CATEGORIES, type Category } from '../../diary/diary-schema';
+import { CATEGORIES, type Category, OUTCOMES, type Outcome } from '../../diary/diary-schema';
+import { ENTRY_STATUSES, type EntryStatus, NO_RESPONSES } from '../../diary/responses';
+import { usedTags } from '../../diary/tags';
 import {
   type DiaryEntry,
   NO_FILTERS,
@@ -24,6 +26,8 @@ export const DELETE_WARNING =
   'A record that can lose entries is weaker evidence, so prefer adding details or a correction.';
 
 const CATEGORY_OPTIONS = Object.entries(CATEGORIES) as [Category, string][];
+const OUTCOME_OPTIONS = Object.entries(OUTCOMES) as [Outcome, string][];
+const STATUS_OPTIONS = Object.entries(ENTRY_STATUSES) as [EntryStatus, string][];
 const FILTER_KEYS = Object.keys(NO_FILTERS) as (keyof TimelineFilters)[];
 
 /** Home: every entry, newest first by when it happened, with filters and search. */
@@ -36,7 +40,12 @@ export function TimelinePage() {
   const [pendingDelete, setPendingDelete] = useState<DiaryEntry | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  const visible = filterEntries(newestFirst(diary.entries), filters, diary.peopleById);
+  const visible = filterEntries(
+    newestFirst(diary.entries),
+    filters,
+    diary.peopleById,
+    diary.responsesOf,
+  );
   const total = diary.entries.length;
   const filtering = FILTER_KEYS.some((key) => filters[key] !== NO_FILTERS[key]);
   const foldedCount = FILTER_KEYS.filter(
@@ -106,6 +115,7 @@ export function TimelinePage() {
               <EntryCard
                 entry={entry}
                 people={diary.peopleById}
+                responses={diary.responsesOf.get(entry.id) ?? NO_RESPONSES}
                 deleting={deletingId === entry.id}
                 onDelete={askToDelete}
               />
@@ -179,6 +189,42 @@ export function TimelinePage() {
               </option>
             ))}
           </select>
+          <select
+            aria-label="Response tag"
+            value={filters.tag ?? ''}
+            onChange={(e) => setFilter('tag', e.target.value || null)}
+          >
+            <option value="">Any response tag</option>
+            {usedTags(diary.responses).map((tag) => (
+              <option key={tag} value={tag}>
+                {tag}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Outcome"
+            value={filters.outcome ?? ''}
+            onChange={(e) => setFilter('outcome', (e.target.value || null) as Outcome | null)}
+          >
+            <option value="">Any outcome</option>
+            {OUTCOME_OPTIONS.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Status"
+            value={filters.status ?? ''}
+            onChange={(e) => setFilter('status', (e.target.value || null) as EntryStatus | null)}
+          >
+            <option value="">Any status</option>
+            {STATUS_OPTIONS.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
           <label className={styles.date}>
             From
             <input
@@ -206,7 +252,8 @@ export function TimelinePage() {
       {errorMessage && <Notice tone="error">{errorMessage}</Notice>}
       {diary.unreadableCount > 0 && (
         <Notice>
-          {diary.unreadableCount} {diary.unreadableCount === 1 ? 'entry' : 'entries'} couldn’t be
+          {diary.unreadableCount}{' '}
+          {diary.unreadableCount === 1 ? 'entry or response' : 'entries or responses'} couldn’t be
           read by this version of the app. They’re still in the database.
         </Notice>
       )}

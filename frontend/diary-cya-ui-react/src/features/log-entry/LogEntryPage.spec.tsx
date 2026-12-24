@@ -11,8 +11,12 @@ import {
   MOM,
   SAM,
   WORK,
+  diaryEntry,
+  diaryResponse,
   diaryResponses,
   pageResponse,
+  postJson,
+  replyJson,
   resourceJson,
 } from '../../test/fixtures';
 import { LogEntryPage } from './LogEntryPage';
@@ -22,7 +26,11 @@ const created = () => jsonResponse({ id: 99 }, 201);
 const conflict = () => jsonResponse({ detail: 'Name taken' }, 409);
 
 function renderLogEntry(...more: Response[]) {
-  const fetchMock = stubFetch(...diaryResponses({ people: [ALEX, SAM, MOM, JO] }), ...more);
+  return renderWithPosts([], ...more);
+}
+
+function renderWithPosts(posts: unknown[], ...more: Response[]) {
+  const fetchMock = stubFetch(...diaryResponses({ people: [ALEX, SAM, MOM, JO], posts }), ...more);
   render(
     <MemoryRouter initialEntries={['/entries/new']}>
       <Routes>
@@ -314,5 +322,133 @@ describe('LogEntryPage', () => {
 
     expect(await screen.findByRole('option', { name: markup })).toBeInTheDocument();
     expect(document.querySelector('img')).toBeNull();
+  });
+
+  describe('"My response"', () => {
+    async function fillEntry(user: UserEvent) {
+      await pick(user, 'Who did it', 'Alex');
+      await user.type(screen.getByLabelText('What happened, as facts'), 'Rejected the PR');
+      await user.click(screen.getByText('My response'));
+    }
+
+    it('is saved as the entry’s first response, with its tags', async () => {
+      const { user, fetchMock } = renderLogEntry(created(), jsonResponse({ id: 100 }, 201));
+      await fillEntry(user);
+      await user.type(screen.getByLabelText('What I did or said'), ' Snapped back ');
+      await user.click(screen.getByLabelText('anger'));
+
+      await save(user);
+
+      expect(await screen.findByText('Timeline page')).toBeInTheDocument();
+      const entryBody = sentBody(fetchMock, 3);
+      const reply = fetchCall(fetchMock, 4);
+      expect(reply.url).toMatch(/\/posts\/99\/replies$/);
+      expect(reply.init.method).toBe('POST');
+      expect(sentBody(fetchMock, 4)).toEqual({
+        userId: ALICE.id,
+        bodyText: 'Snapped back',
+        data: {
+          schemaVersion: 1,
+          kind: 'response',
+          occurredAt: entryBody.data.occurredAt,
+          tags: ['anger'],
+          tagGroups: {},
+        },
+      });
+    });
+
+    it('saves nothing extra when left empty', async () => {
+      const { user, fetchMock } = renderLogEntry(created());
+      await fillEntry(user);
+
+      await save(user);
+
+      expect(await screen.findByText('Timeline page')).toBeInTheDocument();
+      expect(fetchMock).toHaveBeenCalledTimes(4);
+    });
+
+    it('needs its text once it has tags, and saves nothing', async () => {
+      const { user, fetchMock } = renderLogEntry();
+      await fillEntry(user);
+      await user.click(screen.getByLabelText('honesty'));
+
+      await save(user);
+
+      expect(screen.getByText('Describe what you did, or remove its tags.')).toBeInTheDocument();
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+    });
+
+    it('keeps the entry and offers a retry when the response fails to save', async () => {
+      const { user, fetchMock } = renderLogEntry(
+        created(),
+        jsonResponse({ detail: 'Database busy' }, 503),
+        jsonResponse({ id: 100 }, 201),
+      );
+      await fillEntry(user);
+      await user.type(screen.getByLabelText('What I did or said'), 'Snapped back');
+      await save(user);
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'The entry is saved, but “My response” isn’t: Database busy',
+      );
+      expect(screen.getByText('Snapped back')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Open the entry' })).toHaveAttribute(
+        'href',
+        '/entries/99',
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Retry saving my response' }));
+
+      expect(await screen.findByText('Timeline page')).toBeInTheDocument();
+      expect(fetchMock).toHaveBeenCalledTimes(6);
+      expect(fetchCall(fetchMock, 5).url).toMatch(/\/posts\/99\/replies$/);
+      expect(sentBody(fetchMock, 5)).toEqual(sentBody(fetchMock, 4));
+    });
+  });
+
+  describe('Lessons panel', () => {
+    const aboutAlex = diaryEntry({ id: 1, personId: ALEX.id });
+    const alexInvolved = diaryEntry({ id: 2, personId: MOM.id }, { involvedIds: [ALEX.id] });
+    const lessons = Array.from({ length: 6 }, (_, i) =>
+      diaryResponse(
+        { id: 200 + i, entryId: i % 2 === 0 ? 1 : 2, bodyText: `Response ${i}` },
+        {
+          occurredAt: `2026-11-1${i}T10:00:00Z`,
+          outcome: i === 5 ? 'made-worse' : 'helped',
+          nextTime: `Lesson ${i}`,
+        },
+      ),
+    );
+    const posts = [
+      postJson(aboutAlex),
+      postJson(alexInvolved),
+      ...lessons.map((r) => replyJson(r)),
+    ];
+
+    it('shows the newest five outcomes and notes for the picked person', async () => {
+      const { user } = renderWithPosts(posts);
+      await pick(user, 'Who did it', 'Alex');
+
+      await user.click(screen.getByText(/Lessons from earlier incidents with Alex Chen \(6\)/));
+
+      const items = screen.getAllByRole('listitem').filter((li) => /Lesson/.test(li.textContent!));
+      expect(items.map((li) => li.textContent!.match(/Lesson \d/)![0])).toEqual([
+        'Lesson 5',
+        'Lesson 4',
+        'Lesson 3',
+        'Lesson 2',
+        'Lesson 1',
+      ]);
+      expect(items[0]).toHaveTextContent('Made it worse');
+      expect(items[0]).toHaveTextContent('What I did: Response 5');
+      expect(screen.getByText('The newest 5 of 6.')).toBeInTheDocument();
+    });
+
+    it('shows nothing for a person with no lessons', async () => {
+      const { user } = renderWithPosts(posts);
+      await pick(user, 'Who did it', 'Jo');
+
+      expect(screen.queryByText(/Lessons from earlier incidents/)).not.toBeInTheDocument();
+    });
   });
 });

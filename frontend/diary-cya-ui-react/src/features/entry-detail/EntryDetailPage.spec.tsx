@@ -10,9 +10,12 @@ import {
   MOM,
   SAM,
   diaryEntry,
+  diaryResponse,
   diaryResponses,
   entryData,
   postJson,
+  replyJson,
+  responseData,
 } from '../../test/fixtures';
 import { EntryDetailPage } from './EntryDetailPage';
 
@@ -188,5 +191,121 @@ describe('EntryDetailPage', () => {
 
     expect(await screen.findByRole('heading', { name: 'Unknown person #404' })).toBeVisible();
     expect(screen.getByText(MOM.displayName)).toBeInTheDocument();
+  });
+});
+
+describe('EntryDetailPage responses', () => {
+  beforeEach(() => {
+    setCurrentUser(ALICE);
+  });
+
+  const entry = diaryEntry({ id: 5, bodyText: 'Rejected the PR' });
+  const later = diaryResponse(
+    { id: 61, entryId: 5, bodyText: 'Raised it with my manager', revision: 2 },
+    {
+      occurredAt: '2026-11-23T10:00:00Z',
+      tags: ['honesty', 'stayed-calm'],
+      tagGroups: { 'stayed-calm': 'self-control' },
+      status: 'reported',
+      reportedTo: 'My manager',
+      outcome: 'helped',
+      nextTime: 'Raise it in the meeting',
+    },
+  );
+  const first = diaryResponse(
+    { id: 60, entryId: 5, bodyText: 'Snapped back' },
+    { occurredAt: '2026-11-20T15:05:00Z', tags: ['anger'] },
+  );
+  const laterRevisions = [
+    {
+      revisionNumber: 1,
+      bodyText: 'Raised it with my manager',
+      data: responseData({ occurredAt: '2026-11-23T10:00:00Z', tags: ['honesty'] }),
+      createdAt: '2026-11-23T10:05:00Z',
+      supersededAt: '2026-11-25T09:00:00Z',
+    },
+  ];
+
+  function renderResponses(...more: Response[]) {
+    const posts = [postJson(entry), replyJson(later), replyJson(first)];
+    return renderDetail(5, posts, ...more);
+  }
+
+  const responseCards = () =>
+    within(screen.getByRole('list', { name: 'My responses, oldest first' })).getAllByRole(
+      'article',
+    );
+
+  it('lists my responses oldest first, with tags, status, outcome and next time', async () => {
+    renderResponses(jsonResponse(laterRevisions));
+
+    await screen.findByRole('heading', { name: 'My responses' });
+    const [one, two] = responseCards();
+    expect(one).toHaveTextContent('Snapped back');
+    expect(within(one!).getByRole('list', { name: 'Tags' })).toHaveTextContent(
+      '−anger, Negative group',
+    );
+    expect(two).toHaveTextContent('Raised it with my manager');
+    expect(within(two!).getByRole('list', { name: 'Tags' })).toHaveTextContent(
+      '+honesty, Positive groupstayed-calm, self-control group',
+    );
+    const fields = within(two!.querySelector('dl')!);
+    expect(fields.getByText('Reported')).toBeInTheDocument();
+    expect(fields.getByText('My manager')).toBeInTheDocument();
+    expect(fields.getByText('Helped')).toBeInTheDocument();
+    expect(fields.getByText('Raise it in the meeting')).toBeInTheDocument();
+    expect(within(two!).getByText('edited')).toBeInTheDocument();
+    expect(within(one!).queryByText('edited')).not.toBeInTheDocument();
+  });
+
+  it('links to adding a response and to editing each one', async () => {
+    renderResponses(jsonResponse(laterRevisions));
+
+    expect(await screen.findByRole('link', { name: 'Add response' })).toHaveAttribute(
+      'href',
+      '/entries/5/responses/new',
+    );
+    const edit = screen.getByRole('link', {
+      name: `Edit response: ${formatDateTime(first.data.occurredAt)}`,
+    });
+    expect(edit).toHaveAttribute('href', '/entries/5/responses/60/edit');
+  });
+
+  it('shows an edited response’s own history, and loads none for the others', async () => {
+    const fetchMock = renderResponses(jsonResponse(laterRevisions));
+
+    expect(await screen.findByText('History: 1 earlier version')).toBeInTheDocument();
+    const versions = await screen.findByRole('list', {
+      name: 'Earlier versions of this response, newest first',
+    });
+    expect(within(versions).getByRole('heading', { name: 'Version 1' })).toBeInTheDocument();
+    expect(within(versions).getByText('Tags')).toBeInTheDocument();
+    expect(within(versions).getByText('Outcome')).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(fetchCall(fetchMock, 3).url).toMatch(/\/posts\/61\/revisions$/);
+  });
+
+  it('shows why a response’s history could not load', async () => {
+    renderResponses(jsonResponse({ detail: 'Down for maintenance' }, 503));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Down for maintenance');
+  });
+
+  it('says when there are no responses yet', async () => {
+    renderDetail(5, [postJson(entry)]);
+
+    expect(await screen.findByText(/None yet/)).toBeInTheDocument();
+  });
+
+  it('shows markup in a response as text', async () => {
+    const markup = diaryResponse(
+      { id: 70, entryId: 5, bodyText: '<img src=x onerror=alert(1)>' },
+      { tags: ['<b>x</b>'], tagGroups: { '<b>x</b>': '<i>g</i>' }, nextTime: '<script>1</script>' },
+    );
+    renderDetail(5, [postJson(entry), replyJson(markup)]);
+
+    expect(await screen.findByText('<img src=x onerror=alert(1)>')).toBeInTheDocument();
+    expect(screen.getByText('<script>1</script>')).toBeInTheDocument();
+    expect(document.querySelector('img, b, i, script')).toBeNull();
   });
 });

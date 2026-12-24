@@ -202,5 +202,7 @@ test('an entry this version cannot read is counted, not shown', async ({ page, a
 
   await expect(entryCards(page)).toHaveCount(1);
   await expect(entryCard(page, readable)).toBeVisible();
-  await expect(page.getByText(/1 entry couldn’t be read by this version of the app/)).toBeVisible();
+  await expect(
+    page.getByText(/1 entry or response couldn’t be read by this version of the app/),
+  ).toBeVisible();
 });

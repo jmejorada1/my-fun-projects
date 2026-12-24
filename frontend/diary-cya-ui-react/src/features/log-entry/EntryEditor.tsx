@@ -11,8 +11,10 @@ import {
   type Setting,
   type Source,
 } from '../../diary/diary-schema';
+import type { DiaryResponse } from '../../diary/responses';
 import type { Person } from '../../diary/timeline';
 import { PersonPicker } from '../../shared/PersonPicker';
+import { TagPicker } from '../../shared/TagPicker';
 import { Button } from '../../shared/ui/Button';
 import { Chip } from '../../shared/ui/Chip';
 import { Field } from '../../shared/ui/Field';
@@ -27,6 +29,7 @@ import {
   toggleCategory,
   validateEntryForm,
 } from './entry-form';
+import { LessonsPanel } from './LessonsPanel';
 import styles from './EntryEditor.module.css';
 
 const SETTING_OPTIONS = Object.entries(SETTINGS) as [Setting, string][];
@@ -38,9 +41,10 @@ const FEEDBACK_OPTIONS: [boolean | null, string][] = [
   [false, 'No'],
 ];
 
-/** What the form needs from `useDiary`: the people to pick from, and adding one. */
-export type EditorDiary = Pick<Diary, 'people' | 'contexts'> & {
+/** What the form needs from `useDiary`: people to pick and add, and earlier responses. */
+export type EditorDiary = Pick<Diary, 'people' | 'contexts' | 'entries' | 'responses'> & {
   peopleById: ReadonlyMap<number, Person>;
+  responsesOf: ReadonlyMap<number, readonly DiaryResponse[]>;
   addPerson: (displayName: string, contextId: number) => Promise<Person>;
 };
 
@@ -48,8 +52,9 @@ interface EntryEditorProps {
   diary: EditorDiary;
   initial: EntryForm;
   /**
-   * Editing a saved entry: its person can't change (spec §4.3), and the
-   * sections that have values start open.
+   * Editing a saved entry: its person can't change (spec §4.3), the
+   * sections that have values start open, and there's no "My response" or
+   * Lessons panel.
    */
   editing?: boolean;
   submitLabel: string;
@@ -165,6 +170,15 @@ export function EntryEditor({
           )}
         </Field>
       </fieldset>
+
+      {!editing && form.personId !== null && (
+        <LessonsPanel
+          personId={form.personId}
+          personName={person(form.personId)?.displayName ?? 'this person'}
+          entries={diary.entries}
+          responsesOf={diary.responsesOf}
+        />
+      )}
 
       <details className={styles.section} open={(editing && hasMoreDetails(initial)) || undefined}>
         <summary className={styles.sectionTitle}>More details</summary>
@@ -343,6 +357,35 @@ export function EntryEditor({
           </Field>
         </div>
       </details>
+
+      {!editing && (
+        <details className={styles.section} open={errors.responseText ? true : undefined}>
+          <summary className={styles.sectionTitle}>My response</summary>
+          <div className={styles.sectionBody}>
+            <p className={styles.sectionNote}>
+              What I did or said about it. It’s saved as the entry’s first response; add more, with
+              a status and how it went, from the entry’s page.
+            </p>
+            <Field label="What I did or said" error={errors.responseText}>
+              {(control) => (
+                <textarea
+                  {...control}
+                  rows={3}
+                  value={form.response.bodyText}
+                  onChange={(e) =>
+                    update('response', { ...form.response, bodyText: e.target.value })
+                  }
+                />
+              )}
+            </Field>
+            <TagPicker
+              value={form.response.tags}
+              responses={diary.responses}
+              onChange={(tags) => update('response', { ...form.response, tags })}
+            />
+          </div>
+        </details>
+      )}
 
       {errorMessage && <Notice tone="error">{errorMessage}</Notice>}
 

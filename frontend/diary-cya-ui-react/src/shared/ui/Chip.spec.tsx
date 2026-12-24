@@ -23,4 +23,16 @@ describe('Chip', () => {
 
     expect(onRemove).toHaveBeenCalledOnce();
   });
+
+  it('takes a tag group’s palette and a tooltip', () => {
+    render(
+      <Chip palette="negative" title="Negative group">
+        anger
+      </Chip>,
+    );
+
+    const chip = screen.getByText('anger');
+    expect(chip).toHaveAttribute('data-palette', 'negative');
+    expect(chip).toHaveAttribute('title', 'Negative group');
+  });
 });

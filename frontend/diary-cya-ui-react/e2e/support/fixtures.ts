@@ -48,6 +48,20 @@ export function beforeValue(version: Locator): Locator {
     .first();
 }
 
+/** The entry detail's response cards, oldest first. */
+export function responseCards(page: Page): Locator {
+  return page.getByRole('list', { name: 'My responses, oldest first' }).getByRole('article');
+}
+
+export function responseCard(page: Page, bodyText: string): Locator {
+  return responseCards(page).filter({ hasText: bodyText });
+}
+
+/** A tag picker's checkbox for one tag. */
+export function tagBox(page: Page, tag: string): Locator {
+  return page.getByRole('checkbox', { name: tag, exact: true });
+}
+
 /** The Filters toggle. It shows only at phone width, where the other filters fold away. */
 export function filtersToggle(page: Page): Locator {
   return page.getByRole('button', { name: /^Filters/ });

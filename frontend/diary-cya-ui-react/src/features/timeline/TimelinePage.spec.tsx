@@ -10,9 +10,11 @@ import {
   MOM,
   SAM,
   diaryEntry,
+  diaryResponse,
   diaryResponses,
   pageResponse,
   postJson,
+  replyJson,
 } from '../../test/fixtures';
 import { DELETE_TITLE, DELETE_WARNING, TimelinePage } from './TimelinePage';
 
@@ -314,19 +316,119 @@ describe('TimelinePage', () => {
     expect(screen.getByText('Log entry page')).toBeInTheDocument();
   });
 
-  it('skips replies and other kinds, and counts entries it cannot read', async () => {
+  it('shows only entries, and counts entries and responses it cannot read', async () => {
+    const response = { schemaVersion: 1, kind: 'response', occurredAt: '2026-11-25T19:00:00Z' };
     renderTimeline([
       postJson(alexChat),
       { ...postJson(alexHostile), parentPostId: 1 },
-      { ...postJson(momDinner), data: { schemaVersion: 1, kind: 'response' } },
+      { ...postJson(momDinner), data: response },
+      { ...postJson(diaryEntry({ id: 7 })), data: { schemaVersion: 1, kind: 'something-new' } },
       { ...postJson(diaryEntry({ id: 8 })), data: { schemaVersion: 2, kind: 'entry' } },
+      {
+        ...replyJson(diaryResponse({ id: 9, entryId: 1 })),
+        data: { ...response, schemaVersion: 2 },
+      },
     ]);
 
     await screen.findByText('Dismissed my design in standup');
     expect(bodies()).toEqual(['Dismissed my design in standup']);
     expect(screen.getByRole('status')).toHaveTextContent(
-      '1 entry couldn’t be read by this version of the app.',
+      '2 entries or responses couldn’t be read by this version of the app.',
     );
+  });
+
+  describe('with responses', () => {
+    const responses = [
+      diaryResponse(
+        { id: 11, entryId: 1, bodyText: 'Snapped back' },
+        {
+          tags: ['anger', 'stayed-calm'],
+          tagGroups: { 'stayed-calm': 'self-control' },
+          outcome: 'made-worse',
+        },
+      ),
+      diaryResponse(
+        { id: 12, entryId: 1 },
+        { tags: ['anger'], status: 'reported', occurredAt: '2026-11-23T10:00:00Z' },
+      ),
+      diaryResponse({ id: 21, entryId: 2 }, { tags: ['honesty'], outcome: 'helped' }),
+    ];
+    const posts = [...ENTRIES.map(postJson), ...responses.map((r) => replyJson(r))];
+
+    it('shows the status, the response count and each response tag once, in its group', async () => {
+      renderTimeline(posts);
+
+      const card = within(
+        await screen
+          .findByText('Dismissed my design in standup')
+          .then((p) => p.closest('article') as HTMLElement),
+      );
+      expect(card.getByText('reported')).toBeInTheDocument();
+      expect(card.getByText('2 responses')).toBeInTheDocument();
+      const tags = within(card.getByRole('list', { name: 'Tags on my responses' })).getAllByRole(
+        'listitem',
+      );
+      expect(tags.map((t) => t.textContent)).toEqual([
+        '−anger, Negative group',
+        'stayed-calm, self-control group',
+      ]);
+      expect(within(cardFor('Fine dinner')).queryByText(/response/)).not.toBeInTheDocument();
+    });
+
+    it('does not mark an open entry', async () => {
+      renderTimeline(posts);
+
+      const card = within(
+        await screen.findByText('Shouted at me').then((p) => p.closest('article') as HTMLElement),
+      );
+      expect(card.getByText('1 response')).toBeInTheDocument();
+      expect(card.queryByText('open')).not.toBeInTheDocument();
+    });
+
+    it('filters by response tag, outcome and status, combined with the others', async () => {
+      const { user } = renderTimeline(posts);
+      await screen.findByText('Shouted at me');
+
+      await user.selectOptions(screen.getByLabelText('Response tag'), 'anger');
+      expect(bodies()).toEqual(['Dismissed my design in standup']);
+
+      await user.selectOptions(screen.getByLabelText('Response tag'), 'Any response tag');
+      await user.selectOptions(screen.getByLabelText('Outcome'), 'Helped');
+      expect(bodies()).toEqual(['Shouted at me']);
+
+      await user.selectOptions(screen.getByLabelText('Outcome'), 'Any outcome');
+      await user.selectOptions(screen.getByLabelText('Status'), 'Open');
+      expect(bodies()).toEqual(['Fine dinner', 'Shouted at me']);
+
+      await user.selectOptions(
+        screen.getByLabelText('Category'),
+        'Hostile, aggressive or demeaning',
+      );
+      expect(bodies()).toEqual(['Shouted at me']);
+      expect(screen.getByText('Showing 1 of 3 entries.')).toBeInTheDocument();
+    });
+
+    it('offers every tag used on a response', async () => {
+      renderTimeline(posts);
+      await screen.findByText('Shouted at me');
+
+      const options = within(screen.getByLabelText('Response tag')).getAllByRole('option');
+      expect(options.map((o) => o.textContent)).toEqual([
+        'Any response tag',
+        'anger',
+        'honesty',
+        'stayed-calm',
+      ]);
+    });
+
+    it('searches what I did', async () => {
+      const { user } = renderTimeline(posts);
+      await screen.findByText('Shouted at me');
+
+      await user.type(screen.getByLabelText('Search entries'), 'snapped');
+
+      expect(bodies()).toEqual(['Dismissed my design in standup']);
+    });
   });
 
   it('shows why the diary could not load', async () => {

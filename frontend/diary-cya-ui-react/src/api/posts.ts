@@ -33,6 +33,19 @@ export function createTopLevelPost(
   });
 }
 
+/** A reply to a post: in the diary, a response to an entry. */
+export function createReply(
+  parentPostId: number,
+  userId: number,
+  bodyText: string,
+  data: object,
+): Promise<PostResponse> {
+  return apiRequest(`/posts/${parentPostId}/replies`, {
+    method: 'POST',
+    body: { userId, bodyText, data },
+  });
+}
+
 /**
  * An edit. `data` replaces the post's whole data, so send all of it. The API
  * keeps the version it replaces, unless nothing changed.

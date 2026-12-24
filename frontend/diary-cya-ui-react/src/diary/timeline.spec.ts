@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ALEX, MOM, SAM, diaryEntry, peopleMap } from '../test/fixtures';
+import { ALEX, MOM, SAM, diaryEntry, diaryResponse, peopleMap } from '../test/fixtures';
+import { responsesByEntry } from './responses';
 import {
   NO_FILTERS,
   type TimelineFilters,
@@ -86,8 +87,26 @@ describe('filterEntries', () => {
     { occurredAt: '2026-11-25T19:00:00', categories: ['positive'], feelings: 'Relieved' },
   );
   const all = [alexChat, alexHostile, momDinner];
+  const responses = responsesByEntry([
+    diaryResponse(
+      { id: 11, entryId: 1, bodyText: 'Snapped back at them' },
+      { tags: ['anger'], outcome: 'made-worse', occurredAt: '2026-11-10T10:05:00' },
+    ),
+    diaryResponse(
+      { id: 12, entryId: 1, bodyText: 'Went to HR' },
+      { status: 'reported', reportedTo: 'Priya in HR', occurredAt: '2026-11-11T09:00:00' },
+    ),
+    diaryResponse(
+      { id: 13, entryId: 1 },
+      { status: 'resolved', occurredAt: '2026-11-12T09:00:00', nextTime: 'Breathe first' },
+    ),
+    diaryResponse(
+      { id: 21, entryId: 2 },
+      { tags: ['honesty', 'anger'], outcome: 'helped', status: 'escalated' },
+    ),
+  ]);
   const ids = (f: Partial<TimelineFilters>) =>
-    filterEntries(all, filters(f), people).map((e) => e.id);
+    filterEntries(all, filters(f), people, responses).map((e) => e.id);
 
   it('returns everything with no filters', () => {
     expect(ids({})).toEqual([1, 2, 3]);
@@ -104,6 +123,32 @@ describe('filterEntries', () => {
 
   it('matches a category', () => {
     expect(ids({ category: 'hostile' })).toEqual([2]);
+  });
+
+  it('matches a tag on any of the entry’s responses', () => {
+    expect(ids({ tag: 'anger' })).toEqual([1, 2]);
+    expect(ids({ tag: 'honesty' })).toEqual([2]);
+    expect(ids({ tag: 'love' })).toEqual([]);
+  });
+
+  it('matches an outcome of any of the entry’s responses', () => {
+    expect(ids({ outcome: 'made-worse' })).toEqual([1]);
+    expect(ids({ outcome: 'helped' })).toEqual([2]);
+    expect(ids({ outcome: 'no-change' })).toEqual([]);
+  });
+
+  it('matches the entry’s status, open when no response has one', () => {
+    expect(ids({ status: 'resolved' })).toEqual([1]);
+    expect(ids({ status: 'escalated' })).toEqual([2]);
+    expect(ids({ status: 'open' })).toEqual([3]);
+    expect(ids({ status: 'reported' })).toEqual([]);
+  });
+
+  it('searches responses too: what I did, who I told, next time and tags', () => {
+    expect(ids({ text: 'snapped' })).toEqual([1]);
+    expect(ids({ text: 'priya' })).toEqual([1]);
+    expect(ids({ text: 'breathe' })).toEqual([1]);
+    expect(ids({ text: 'honesty' })).toEqual([2]);
   });
 
   it('includes both ends of the date range', () => {
@@ -125,9 +170,18 @@ describe('filterEntries', () => {
     expect(ids({ context: 'family', category: 'hostile' })).toEqual([]);
   });
 
+  it('combines the response filters with the others', () => {
+    expect(ids({ tag: 'anger', outcome: 'helped' })).toEqual([2]);
+    expect(ids({ tag: 'anger', category: 'devalued', status: 'resolved' })).toEqual([1]);
+    expect(ids({ tag: 'anger', from: '2026-11-20' })).toEqual([2]);
+    expect(ids({ outcome: 'made-worse', status: 'escalated' })).toEqual([]);
+  });
+
   it('does not crash on an entry whose person is unknown', () => {
     const orphan = diaryEntry({ id: 9, personId: 999 }, { occurredAt: '2026-11-11T00:00:00' });
 
-    expect(filterEntries([orphan], filters({ context: 'work', text: 'x' }), people)).toEqual([]);
+    expect(
+      filterEntries([orphan], filters({ context: 'work', text: 'x' }), people, new Map()),
+    ).toEqual([]);
   });
 });

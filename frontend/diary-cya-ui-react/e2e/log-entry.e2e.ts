@@ -194,3 +194,64 @@ test('saving an edit without changes records no new version', async ({ page, api
   await expect(page.getByText(/No edits yet/)).toBeVisible();
   expect(await api.revisionCount(id)).toBe(0);
 });
+
+async function editThroughForm(page: Page, change: () => Promise<void>): Promise<void> {
+  await page.getByRole('link', { name: 'Edit entry' }).click();
+  await expect(page.getByRole('heading', { name: 'Edit entry' })).toBeVisible();
+  await change();
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByRole('heading', { name: 'History' })).toBeVisible();
+}
+
+// Phase 5 manual check 1.
+test('two edits through the form leave two earlier versions, newest first', async ({
+  page,
+  api,
+}) => {
+  const person = await api.createPerson(uniqueName('Twice Tam'));
+  const body = uniqueName('Skipped my demo');
+  const { id } = await api.createEntry(person, body, { occurredAt: daysAgo(1).toISOString() });
+  await signIn(page, api.user);
+  await openEntry(page, body);
+
+  const edited = `${body} without telling me`;
+  await editThroughForm(page, () => page.getByLabel('What happened, as facts').fill(edited));
+  await editThroughForm(page, async () => {
+    await page.getByText('More details', { exact: true }).click();
+    await page
+      .getByRole('radiogroup', { name: 'Severity' })
+      .getByLabel('3', { exact: true })
+      .check();
+  });
+
+  await expect(earlierVersions(page)).toHaveCount(2);
+  const [newer, older] = [earlierVersions(page).nth(0), earlierVersions(page).nth(1)];
+  await expect(newer.getByRole('heading')).toHaveText('Version 2');
+  await expect(newer.getByText('Severity')).toBeVisible();
+  await expect(beforeValue(newer)).toHaveText('Before Not set');
+  await expect(older.getByRole('heading')).toHaveText('Version 1');
+  await expect(beforeValue(older)).toHaveText(`Before ${body}`);
+  expect(await api.revisionCount(id)).toBe(2);
+});
+
+// Phase 5 manual check 4: Phase 4 saved only the fields it had, at revision 1.
+test('an entry saved before editing existed opens and edits normally', async ({ page, api }) => {
+  const person = await api.createPerson(uniqueName('Old Ola'));
+  const body = uniqueName('Logged in Phase 4');
+  const { id } = await api.createPost(person, body, {
+    schemaVersion: 1,
+    kind: 'entry',
+    occurredAt: daysAgo(10).toISOString(),
+  });
+  await signIn(page, api.user);
+  await openEntry(page, body);
+  await expect(page.getByText(/No edits yet/)).toBeVisible();
+
+  const edited = `${body}, and again`;
+  await editThroughForm(page, () => page.getByLabel('What happened, as facts').fill(edited));
+
+  await expect(page.getByRole('article').first().getByText(edited)).toBeVisible();
+  await expect(earlierVersions(page)).toHaveCount(1);
+  await expect(beforeValue(earlierVersions(page).first())).toHaveText(`Before ${body}`);
+  expect(await api.revisionCount(id)).toBe(1);
+});

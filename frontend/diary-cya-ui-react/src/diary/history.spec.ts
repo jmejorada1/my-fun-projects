@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { entryData } from '../test/fixtures';
-import { type Revision, changedFields, entryHistory } from './history';
+import { entryData, responseData } from '../test/fixtures';
+import { type Revision, changedFields, entryHistory, responseHistory } from './history';
 
 const name = (id: number) => (id === 10 ? 'Alex Chen' : `Unknown person #${id}`);
 
@@ -68,5 +68,43 @@ describe('changedFields', () => {
     expect(changedFields(before, after, name)).toEqual([
       { label: 'Others involved', before: ['Alex Chen'], after: [] },
     ]);
+  });
+});
+
+describe('responseHistory', () => {
+  it('shows the outcome and note an edit added, and the version without them', () => {
+    const current = {
+      bodyText: 'Snapped back',
+      data: responseData({ tags: ['anger'], outcome: 'made-worse', nextTime: 'Wait a day' }),
+    };
+    const earlier = revision(1, 'Snapped back', responseData({ tags: ['anger'] }));
+
+    const [item] = responseHistory(current, [earlier]);
+
+    expect(item!.changes).toEqual([
+      { label: 'Outcome', before: [], after: ['Made it worse'] },
+      { label: 'Next time', before: [], after: ['Wait a day'] },
+    ]);
+  });
+
+  it('compares tags with their groups', () => {
+    const current = {
+      bodyText: 'Left',
+      data: responseData({ tags: ['walked-out'], tagGroups: { 'walked-out': 'avoiding' } }),
+    };
+    const earlier = revision(1, 'Left', responseData({ tags: ['anger'] }));
+
+    expect(responseHistory(current, [earlier])[0]!.changes).toEqual([
+      { label: 'Tags', before: ['anger (Negative)'], after: ['walked-out (avoiding)'] },
+    ]);
+  });
+
+  it('cannot compare a version that is not a response', () => {
+    const current = { bodyText: 'Now', data: responseData() };
+
+    const [item] = responseHistory(current, [revision(1, 'Then', entryData())]);
+
+    expect(item!.changes).toBeNull();
+    expect(item!.bodyText).toBe('Then');
   });
 });
