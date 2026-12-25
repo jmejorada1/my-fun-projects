@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { ALEX, MOM, SAM, diaryEntry, diaryResponse, peopleMap } from '../test/fixtures';
+import { ALEX, MOM, SAM, attachment, diaryEntry, diaryResponse, peopleMap } from '../test/fixtures';
 import { responsesByEntry } from './responses';
+import { attachmentsByPost } from './screenshots';
 import {
   NO_FILTERS,
   type TimelineFilters,
@@ -175,6 +176,20 @@ describe('filterEntries', () => {
     expect(ids({ tag: 'anger', category: 'devalued', status: 'resolved' })).toEqual([1]);
     expect(ids({ tag: 'anger', from: '2026-11-20' })).toEqual([2]);
     expect(ids({ outcome: 'made-worse', status: 'escalated' })).toEqual([]);
+  });
+
+  it('keeps only entries with a screenshot, on the entry or on a response', () => {
+    const evidence = attachmentsByPost([
+      attachment({ id: 1, postId: 3 }),
+      attachment({ id: 2, postId: 11 }),
+    ]);
+    const withEvidence = (f: Partial<TimelineFilters>) =>
+      filterEntries(all, filters(f), people, responses, evidence).map((e) => e.id);
+
+    expect(withEvidence({ evidence: true })).toEqual([1, 3]);
+    expect(withEvidence({ evidence: true, personId: MOM.id })).toEqual([3]);
+    expect(withEvidence({ evidence: false })).toEqual([1, 2, 3]);
+    expect(ids({ evidence: true })).toEqual([]);
   });
 
   it('does not crash on an entry whose person is unknown', () => {

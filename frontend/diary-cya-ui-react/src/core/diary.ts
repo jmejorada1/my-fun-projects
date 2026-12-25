@@ -1,15 +1,19 @@
+import { listAllAttachmentsByUser } from '../api/attachments';
 import { type PostResponse, listAllPostsByUser } from '../api/posts';
 import { listAllPeople, listContexts } from '../api/resources';
 import { parseData } from '../diary/diary-schema';
 import type { DiaryResponse } from '../diary/responses';
+import type { Attachment } from '../diary/screenshots';
 import type { Context, DiaryEntry, Person } from '../diary/timeline';
 
-/** The logged-in user's diary: people, contexts, entries and responses, loaded together. */
+/** The logged-in user's diary: people, contexts, entries, responses and screenshots, loaded together. */
 export interface Diary {
   people: Person[];
   contexts: Context[];
   entries: DiaryEntry[];
   responses: DiaryResponse[];
+  /** Metadata only; the bytes load when a screenshot is shown. */
+  attachments: Attachment[];
   /** Entries and responses this version can't read, e.g. saved by a newer schemaVersion. */
   unreadableCount: number;
 }
@@ -19,16 +23,18 @@ export const EMPTY_DIARY: Diary = {
   contexts: [],
   entries: [],
   responses: [],
+  attachments: [],
   unreadableCount: 0,
 };
 
 export async function loadDiary(userId: number): Promise<Diary> {
-  const [people, contexts, posts] = await Promise.all([
+  const [people, contexts, posts, attachments] = await Promise.all([
     listAllPeople(),
     listContexts(),
     listAllPostsByUser(userId),
+    listAllAttachmentsByUser(userId),
   ]);
-  return { people, contexts, ...toDiaryPosts(posts) };
+  return { people, contexts, attachments, ...toDiaryPosts(posts) };
 }
 
 type DiaryPosts = Pick<Diary, 'entries' | 'responses' | 'unreadableCount'>;

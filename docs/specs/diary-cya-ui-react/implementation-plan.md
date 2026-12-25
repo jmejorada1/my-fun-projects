@@ -49,8 +49,8 @@ service and quality-gate component `diary-ui-react`, port variable
 | [4. Log entries and the timeline](#phase-4-log-entries-and-the-timeline) | Log, list, filter and delete entries | Parts of [T11–T14, T17](spec.md#6-implementation-tasks) | No | — | **Starts** (append-only) | Implemented, manual checks pending |
 | [5. Editing and history](#phase-5-editing-and-history) | Editable `data`, revisions, entry detail | [T3](spec.md#6-implementation-tasks), parts of [T6, T11, T14, T15](spec.md#6-implementation-tasks) | Yes | `V20` | Edits leave history | Implemented; manual checks automated in Playwright |
 | [6. Responses and tags](#phase-6-responses-and-tags) | Responses, tag groups, status, outcomes, lessons | [T12](spec.md#6-implementation-tasks), parts of [T11, T13–T15](spec.md#6-implementation-tasks) | No | — | Full entry model, responses tracked | Implemented; manual checks automated in Playwright |
-| [7. Screenshots](#phase-7-screenshots) | Attachments in the API and the UI | [T4, T5](spec.md#6-implementation-tasks), parts of [T6, T11, T13–T15](spec.md#6-implementation-tasks) | Yes | `V21` | Evidence | **Next** |
-| [8. People and rename](#phase-8-people-and-rename) | People pages with counts and lessons, renaming a person | [T2](spec.md#6-implementation-tasks), parts of [T11, T15, T17](spec.md#6-implementation-tasks) | Yes | — | Phase 1 complete | Not started |
+| [7. Screenshots](#phase-7-screenshots) | Attachments in the API and the UI | [T4, T5](spec.md#6-implementation-tasks), parts of [T6, T11, T13–T15](spec.md#6-implementation-tasks) | Yes | `V21` | Evidence | Implemented; manual checks 1–3 automated in Playwright, check 4 pending |
+| [8. People and rename](#phase-8-people-and-rename) | People pages with counts and lessons, renaming a person | [T2](spec.md#6-implementation-tasks), parts of [T11, T15, T17](spec.md#6-implementation-tasks) | Yes | — | Phase 1 complete | **Next** |
 
 [Task coverage](#task-coverage) shows where each part of every spec task
 lands, so nothing falls between phases.
@@ -606,18 +606,56 @@ their SHA-256 ([R5, N3](spec.md#2-requirements-traceability),
 - UI: multipart body built; blob URLs revoked; paste adds a screenshot;
   a failed upload offers a retry and keeps the entry.
 
-**Manual checks**
+**Manual checks**, the first three each a Playwright test in
+`frontend/diary-cya-ui-react/e2e/screenshots.e2e.ts`:
 
 1. Paste a screenshot (Ctrl+Shift+Cmd+4) into a new entry and save. The
-   hash in the UI matches `shasum -a 256` of the original file.
+   hash in the UI matches `shasum -a 256` of the original file. "a
+   pasted screenshot is kept byte for byte: the hash shown is the
+   file’s" pastes a generated PNG and compares the hash shown, and the
+   downloaded copy's, with the file's.
 2. An SVG and a renamed text file are refused; an 11th file is refused.
+   Two tests: one in the UI (the picker refuses both, and a pasted 11th
+   with ten attached), one at the API (415, 415, 409), since a client
+   could skip the UI's check.
 3. Downloading a screenshot shows `nosniff` and `no-store` in dev tools.
+   "a screenshot is served with nosniff, no-store and its stored type"
+   reads the headers of the response the browser gets.
 4. Backup, wipe and restore: attachment hashes, revisions and
    recorded-at times all match (the full [T8](spec.md#6-implementation-tasks)
-   round trip).
+   round trip). Still manual: `db-backup.sh` and `db-restore.sh` work
+   only on the real Compose project, not the throwaway one the
+   Playwright tests use.
 
 **Done when:** a screenshot can be attached, viewed, verified by hash,
 and survives a restore.
+
+**Implementation notes (2026-12-24)**
+
+Choices the spec left open, made while building this phase:
+
+- **Upload limits:** the multipart limits in `application.yml` are a
+  12 MB ceiling, and the service enforces 10 MB once it has the body.
+  At exactly the multipart limit Tomcat can reset the connection
+  instead of answering, so a file just over 10 MB would get no 413.
+  Uploads are held in memory, not written to a temp file.
+- **Checked twice:** the UI checks the size, the count and the first
+  bytes (PNG, JPEG, WebP) before upload, so a refusal names the file
+  straight away. The API's check is the one that counts.
+- **Where screenshots are added:** in the entry form (log and edit) and
+  in "Add response" and editing a response. Not in "My response" on the
+  log page; a screenshot of my response goes on it once it's saved.
+  Paste works anywhere on the page, as long as the clipboard holds
+  files, so pasting text into a field still pastes text.
+- **Uploads come after the save,** one at a time, stopping at the first
+  failure. The entry or response stays saved, and a retry uploads only
+  the screenshots not attached yet.
+- **Remove:** each screenshot has a Remove button behind a confirm
+  dialog, which soft-deletes it (`DELETE /attachments/{id}`); the bytes
+  and hash stay in the database. Only the uploader can remove one.
+- **Evidence:** the timeline's count and its "With screenshots" filter
+  count the entry's screenshots and its responses' together.
+- **Order:** screenshots list oldest first, like responses.
 
 ---
 

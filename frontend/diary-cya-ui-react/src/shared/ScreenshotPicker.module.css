@@ -1,0 +1,76 @@
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.picker[data-dragging] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.picker > p {
+  margin: 0;
+}
+
+.choose {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.button {
+  composes: button secondary from './ui/Button.module.css';
+}
+
+/* The input is hidden; its label is the button, so show focus on the label. */
+.choose input:focus-visible + .button {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.button[data-disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-width: 0;
+}
+
+.thumbnail {
+  width: 4rem;
+  height: 3rem;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.fileName {
+  flex: 1 1 10rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.refused {
+  margin: 0;
+  padding-left: var(--space-4);
+}

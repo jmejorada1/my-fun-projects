@@ -4,8 +4,10 @@ import { useDiary } from '../../core/useDiary';
 import { type NameOf, entryFields, formatDateTime } from '../../diary/entry-fields';
 import { type Revision, entryHistory } from '../../diary/history';
 import { NO_RESPONSES } from '../../diary/responses';
+import { NO_ATTACHMENTS } from '../../diary/screenshots';
 import { type DiaryEntry, daysLate } from '../../diary/timeline';
 import { EntryFieldList } from '../../shared/EntryFieldList';
+import { ScreenshotList } from '../../shared/ScreenshotList';
 import { buttonClassName } from '../../shared/ui/Button';
 import { Notice } from '../../shared/ui/Notice';
 import text from '../../shared/ui/Text.module.css';
@@ -76,6 +78,12 @@ export function EntryDetailPage() {
 
         {fields.length > 0 && <EntryFieldList fields={fields} />}
 
+        <ScreenshotList
+          attachments={diary.attachmentsOf.get(entry.id) ?? NO_ATTACHMENTS}
+          label="Screenshots of the entry"
+          onRemove={(a) => diary.removeAttachment(a.id)}
+        />
+
         <footer className={styles.footer}>
           <Link to={`/entries/${entry.id}/edit`} className={buttonClassName('secondary')}>
             Edit entry
@@ -86,6 +94,8 @@ export function EntryDetailPage() {
       <ResponseList
         entryId={entry.id}
         responses={diary.responsesOf.get(entry.id) ?? NO_RESPONSES}
+        attachmentsOf={diary.attachmentsOf}
+        onRemoveAttachment={(a) => diary.removeAttachment(a.id)}
       />
 
       <History entry={entry} name={name} {...history} />

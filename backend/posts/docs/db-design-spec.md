@@ -29,6 +29,8 @@ erDiagram
     POST ||--o{ POST : "replies (parent_post_id)"
     POST ||--o{ POST_FLAG : "carries"
     POST ||--o{ POST_REVISION : "keeps earlier versions"
+    POST ||--o{ POST_ATTACHMENT : "has attached"
+    APP_USER ||--o{ POST_ATTACHMENT : uploads
     POST_TYPE ||--o{ POST_FLAG : classifies
     DOMAIN ||--o{ RESOURCE_CATEGORY : scopes
     DOMAIN ||--o{ POST_TYPE : scopes
@@ -96,6 +98,14 @@ revision 3 has revisions 1 and 2 behind it, and nothing is lost by an
 edit. Each row records when its version became current and when it was
 replaced. Rows are only ever inserted.
 
+**`POST ||--o{ POST_ATTACHMENT : "has attached"`** (and
+**`APP_USER ||--o{ POST_ATTACHMENT : uploads`**)
+A post can have up to 10 attachments: screenshots, kept in
+`post_attachment.content` exactly as uploaded, with their SHA-256 so a
+copy can be checked later. The uploader is the post's author. Deleting
+one sets its `deleted_at`, and deleting the post hides all of them,
+since listings skip attachments whose post is deleted.
+
 **`POST_TYPE ||--o{ POST_FLAG : classifies`**
 `post_type` is the second lookup table, holding each domain's flag
 categories: `racism`, `sexism`, `lgbtq-phobic` and `no-bigotry` for
@@ -115,13 +125,15 @@ and `diary/cya`.
 
 - `resource_category`, `post_type` and `app_user` each point at one
   `domain` directly.
-- `resource`, `post`, `post_flag` and `post_revision` **derive** their
+- `resource`, `post`, `post_flag`, `post_revision` and
+  `post_attachment` **derive** their
   `domain_id`; they
   can't choose it:
   - a resource's domain = its category's
   - a post's domain = its resource's = its author's
   - a flag's domain = its post's = its post type's
   - a revision's domain = its post's
+  - an attachment's domain = its post's = its uploader's
 
 Each rule is a composite FK against an `(id, domain_id)` pair on the
 parent, the same technique as the reply/resource constraint above, one

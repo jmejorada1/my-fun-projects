@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
+import { deleteAttachment } from '../api/attachments';
 import { deletePost } from '../api/posts';
 import { createPerson } from '../api/resources';
 import { responsesByEntry } from '../diary/responses';
+import { attachmentsByPost } from '../diary/screenshots';
 import type { Person } from '../diary/timeline';
 import { EMPTY_DIARY, loadDiary } from './diary';
 import { messageOf } from './http';
@@ -35,6 +37,8 @@ export function useDiary() {
 
   const responsesOf = useMemo(() => responsesByEntry(diary.responses), [diary.responses]);
 
+  const attachmentsOf = useMemo(() => attachmentsByPost(diary.attachments), [diary.attachments]);
+
   async function addPerson(displayName: string, contextId: number): Promise<Person> {
     const person = await createPerson(displayName, contextId);
     setDiary((d) => ({ ...d, people: [...d.people, person] }));
@@ -46,5 +50,20 @@ export function useDiary() {
     setDiary((d) => ({ ...d, entries: d.entries.filter((e) => e.id !== id) }));
   }
 
-  return { ...diary, peopleById, responsesOf, loading, loadError, addPerson, deleteEntry };
+  async function removeAttachment(id: number): Promise<void> {
+    await deleteAttachment(id);
+    setDiary((d) => ({ ...d, attachments: d.attachments.filter((a) => a.id !== id) }));
+  }
+
+  return {
+    ...diary,
+    peopleById,
+    responsesOf,
+    attachmentsOf,
+    loading,
+    loadError,
+    addPerson,
+    deleteEntry,
+    removeAttachment,
+  };
 }
