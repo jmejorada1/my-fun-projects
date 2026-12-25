@@ -117,6 +117,37 @@ export class DiaryApi {
     );
   }
 
+  /** Attaches a file as the app does, multipart. */
+  attach(
+    postId: number,
+    name: string,
+    bytes: Buffer,
+    mimeType = 'image/png',
+  ): Promise<{ id: number }> {
+    return send(this.upload(postId, name, bytes, mimeType));
+  }
+
+  /** The raw upload response, to check what the API refuses. */
+  upload(postId: number, name: string, bytes: Buffer, mimeType: string): Promise<APIResponse> {
+    return this.request.post(`${API_URL}/posts/${postId}/attachments`, {
+      headers: this.headers(),
+      multipart: { file: { name, mimeType, buffer: bytes } },
+    });
+  }
+
+  attachmentContent(attachmentId: number): Promise<APIResponse> {
+    return this.request.get(`${API_URL}/attachments/${attachmentId}/content`, {
+      headers: this.headers(),
+    });
+  }
+
+  async attachmentIds(postId: number): Promise<number[]> {
+    const attachments = await send<{ id: number }[]>(
+      this.request.get(`${API_URL}/posts/${postId}/attachments`, { headers: this.headers() }),
+    );
+    return attachments.map((a) => a.id);
+  }
+
   async revisionCount(postId: number): Promise<number> {
     const revisions = await send<unknown[]>(
       this.request.get(`${API_URL}/posts/${postId}/revisions`, { headers: this.headers() }),

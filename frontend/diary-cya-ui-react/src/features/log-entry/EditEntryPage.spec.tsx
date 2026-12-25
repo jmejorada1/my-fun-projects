@@ -4,7 +4,16 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { setCurrentUser } from '../../core/session';
 import { fetchCall, jsonResponse, stubFetch } from '../../test/fetch';
-import { ALEX, ALICE, SAM, diaryEntry, diaryResponses, postJson } from '../../test/fixtures';
+import {
+  ALEX,
+  ALICE,
+  SAM,
+  attachment,
+  diaryEntry,
+  diaryResponses,
+  pngFile,
+  postJson,
+} from '../../test/fixtures';
 import { EditEntryPage } from './EditEntryPage';
 
 const saved = diaryEntry(
@@ -35,7 +44,7 @@ function renderEdit(id = 5, ...more: Response[]) {
 const saveChanges = (user: UserEvent) =>
   user.click(screen.getByRole('button', { name: 'Save changes' }));
 const sentBody = (fetchMock: ReturnType<typeof stubFetch>) =>
-  JSON.parse(String(fetchCall(fetchMock, 3).init.body));
+  JSON.parse(String(fetchCall(fetchMock, 4).init.body));
 
 describe('EditEntryPage', () => {
   beforeEach(() => {
@@ -70,7 +79,7 @@ describe('EditEntryPage', () => {
     await saveChanges(user);
 
     expect(await screen.findByText('Entry detail page')).toBeInTheDocument();
-    const { url, init } = fetchCall(fetchMock, 3);
+    const { url, init } = fetchCall(fetchMock, 4);
     expect(url).toMatch(/\/posts\/5$/);
     expect(init.method).toBe('PATCH');
     const { feelings: _cleared, ...kept } = saved.data;
@@ -119,5 +128,70 @@ describe('EditEntryPage', () => {
     renderEdit(99);
 
     expect(await screen.findByRole('heading', { name: 'Entry not found' })).toBeVisible();
+  });
+});
+
+describe('EditEntryPage screenshots', () => {
+  beforeEach(() => {
+    setCurrentUser(ALICE);
+  });
+
+  function renderWithAttached(count: number, ...more: Response[]) {
+    const attachments = Array.from({ length: count }, (_, i) =>
+      attachment({ id: 900 + i, postId: saved.id }),
+    );
+    const fetchMock = stubFetch(
+      ...diaryResponses({ posts: [postJson(saved)], attachments }),
+      ...more,
+    );
+    render(
+      <MemoryRouter initialEntries={['/entries/5/edit']}>
+        <Routes>
+          <Route path="/entries/:id/edit" element={<EditEntryPage />} />
+          <Route path="/entries/:id" element={<p>Entry detail page</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    return { user: userEvent.setup(), fetchMock };
+  }
+
+  it('counts the screenshots already attached, and attaches new ones after the edit', async () => {
+    const { user, fetchMock } = renderWithAttached(
+      9,
+      jsonResponse(postJson(saved)),
+      jsonResponse(attachment(), 201),
+    );
+    expect(await screen.findByText(/9 already attached\./)).toBeInTheDocument();
+    expect(screen.getByText('1 more can be attached.')).toBeInTheDocument();
+
+    await user.upload(screen.getByLabelText('Choose screenshots'), [pngFile('late.png')]);
+    await screen.findByRole('list', { name: 'Screenshots to attach' });
+    await saveChanges(user);
+
+    expect(await screen.findByText('Entry detail page')).toBeInTheDocument();
+    expect(fetchCall(fetchMock, 4).init.method).toBe('PATCH');
+    expect(fetchCall(fetchMock, 5).url).toMatch(/\/posts\/5\/attachments$/);
+  });
+
+  it('keeps the edit and offers a retry when an upload fails', async () => {
+    const { user, fetchMock } = renderWithAttached(
+      0,
+      jsonResponse(postJson(saved)),
+      jsonResponse({ detail: 'A post can have at most 10 attachments' }, 409),
+      jsonResponse(attachment(), 201),
+    );
+    await user.upload(await screen.findByLabelText('Choose screenshots'), [pngFile('late.png')]);
+    await screen.findByRole('list', { name: 'Screenshots to attach' });
+    await saveChanges(user);
+
+    expect(await screen.findByRole('heading', { name: 'Changes saved' })).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'The entry is saved, but 1 screenshot isn’t: A post can have at most 10 attachments',
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Retry uploading the screenshot' }));
+
+    expect(await screen.findByText('Entry detail page')).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(7);
   });
 });

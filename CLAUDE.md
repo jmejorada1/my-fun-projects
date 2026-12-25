@@ -19,7 +19,7 @@ A second, private app reuses the same API: the **CYA diary** (domain
 `diary/cya`), a personal record of incidents with people and how I
 responded. The React version is the main UI and is being built in
 phases from [its spec](docs/specs/diary-cya-ui-react/spec.md) and
-[plan](docs/specs/diary-cya-ui-react/implementation-plan.md). Phase 7 is
+[plan](docs/specs/diary-cya-ui-react/implementation-plan.md). Phase 8 is
 next. A
 [look and feel and Playwright plan](docs/specs/diary-cya-ui-react-look-and-feel/plan.md)
 ran between Phases 4 and 5. An Angular

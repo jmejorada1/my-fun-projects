@@ -4,8 +4,10 @@ import { formatDateTime } from '../../diary/entry-fields';
 import { responseHistory } from '../../diary/history';
 import { responseFields } from '../../diary/response-fields';
 import type { DiaryResponse } from '../../diary/responses';
+import { type Attachment, NO_ATTACHMENTS } from '../../diary/screenshots';
 import { responseTags } from '../../diary/tags';
 import { EntryFieldList } from '../../shared/EntryFieldList';
+import { ScreenshotList } from '../../shared/ScreenshotList';
 import { TagChip } from '../../shared/TagChip';
 import { buttonClassName } from '../../shared/ui/Button';
 import { Notice } from '../../shared/ui/Notice';
@@ -21,10 +23,17 @@ interface ResponseListProps {
   entryId: number;
   /** Oldest first, so they read as the incident's story. */
   responses: readonly DiaryResponse[];
+  attachmentsOf: ReadonlyMap<number, readonly Attachment[]>;
+  onRemoveAttachment: (attachment: Attachment) => Promise<void>;
 }
 
 /** My responses to an entry, each editable and with its own history (spec §4.7, D5, D7). */
-export function ResponseList({ entryId, responses }: ResponseListProps) {
+export function ResponseList({
+  entryId,
+  responses,
+  attachmentsOf,
+  onRemoveAttachment,
+}: ResponseListProps) {
   const headingId = useId();
   return (
     <section className={styles.responses} aria-labelledby={headingId}>
@@ -42,7 +51,11 @@ export function ResponseList({ entryId, responses }: ResponseListProps) {
         <ol className={styles.list} aria-label="My responses, oldest first">
           {responses.map((response) => (
             <li key={response.id}>
-              <ResponseCard response={response} />
+              <ResponseCard
+                response={response}
+                attachments={attachmentsOf.get(response.id) ?? NO_ATTACHMENTS}
+                onRemoveAttachment={onRemoveAttachment}
+              />
             </li>
           ))}
         </ol>
@@ -51,7 +64,13 @@ export function ResponseList({ entryId, responses }: ResponseListProps) {
   );
 }
 
-function ResponseCard({ response }: { response: DiaryResponse }) {
+interface ResponseCardProps {
+  response: DiaryResponse;
+  attachments: readonly Attachment[];
+  onRemoveAttachment: (attachment: Attachment) => Promise<void>;
+}
+
+function ResponseCard({ response, attachments, onRemoveAttachment }: ResponseCardProps) {
   const { data } = response;
   const when = formatDateTime(data.occurredAt);
   const tags = responseTags(data);
@@ -86,6 +105,12 @@ function ResponseCard({ response }: { response: DiaryResponse }) {
       )}
 
       {fields.length > 0 && <EntryFieldList fields={fields} />}
+
+      <ScreenshotList
+        attachments={attachments}
+        label={`Screenshots of the response: ${when}`}
+        onRemove={onRemoveAttachment}
+      />
 
       <footer className={styles.footer}>
         <span className={text.muted}>Recorded {formatDateTime(response.createdAt)}</span>
