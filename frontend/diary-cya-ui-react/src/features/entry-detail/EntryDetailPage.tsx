@@ -2,22 +2,20 @@ import { useId } from 'react';
 import { Link, useParams } from 'react-router';
 import { useDiary } from '../../core/useDiary';
 import { type NameOf, entryFields, formatDateTime } from '../../diary/entry-fields';
-import {
-  type FieldChange,
-  type HistoryItem,
-  type Revision,
-  entryHistory,
-} from '../../diary/history';
+import { type Revision, entryHistory } from '../../diary/history';
+import { NO_RESPONSES } from '../../diary/responses';
 import { type DiaryEntry, daysLate } from '../../diary/timeline';
 import { EntryFieldList } from '../../shared/EntryFieldList';
 import { buttonClassName } from '../../shared/ui/Button';
 import { Notice } from '../../shared/ui/Notice';
 import text from '../../shared/ui/Text.module.css';
 import { EntryNotFound } from './EntryNotFound';
+import { ResponseList } from './ResponseList';
 import { useRevisions } from './useRevisions';
+import { VersionList } from './VersionList';
 import styles from './EntryDetailPage.module.css';
 
-/** Every field of one entry, and its history of earlier versions (spec §4.7, screen 4). */
+/** Every field of one entry, my responses to it, and its earlier versions (spec §4.7, screen 4). */
 export function EntryDetailPage() {
   const entryId = Number(useParams().id);
   const diary = useDiary();
@@ -85,6 +83,11 @@ export function EntryDetailPage() {
         </footer>
       </article>
 
+      <ResponseList
+        entryId={entry.id}
+        responses={diary.responsesOf.get(entry.id) ?? NO_RESPONSES}
+      />
+
       <History entry={entry} name={name} {...history} />
     </>
   );
@@ -119,68 +122,12 @@ function HistoryBody({ entry, name, revisions, error }: HistoryProps) {
   if (!revisions) {
     return <p className={text.muted}>Loading the history…</p>;
   }
-  const items = entryHistory(entry, revisions, name);
   return (
-    <ol className={styles.versions} aria-label="Earlier versions, newest first">
-      {items.map((item) => (
-        <li key={item.revisionNumber}>
-          <Version item={item} />
-        </li>
-      ))}
-    </ol>
+    <VersionList
+      items={entryHistory(entry, revisions, name)}
+      label="Earlier versions, newest first"
+      level={3}
+      textLabel="What it said happened"
+    />
   );
-}
-
-function Version({ item }: { item: HistoryItem }) {
-  return (
-    <article className={styles.version}>
-      <h3 className={styles.versionTitle}>Version {item.revisionNumber}</h3>
-      <p className={text.muted}>
-        Saved {formatDateTime(item.createdAt)}, replaced {formatDateTime(item.supersededAt)}
-      </p>
-      <VersionChanges item={item} />
-    </article>
-  );
-}
-
-function VersionChanges({ item }: { item: HistoryItem }) {
-  if (item.changes === null) {
-    return (
-      <>
-        <p>This app can’t compare this version. What it said happened:</p>
-        <p className={styles.body}>{item.bodyText}</p>
-      </>
-    );
-  }
-  if (item.changes.length === 0) {
-    return <p>The edit changed nothing this app shows.</p>;
-  }
-  return (
-    <>
-      <p>The edit that replaced it changed:</p>
-      <dl className={styles.changes}>
-        {item.changes.map((change) => (
-          <Change key={change.label} change={change} />
-        ))}
-      </dl>
-    </>
-  );
-}
-
-function Change({ change }: { change: FieldChange }) {
-  return (
-    <div className={styles.change}>
-      <dt>{change.label}</dt>
-      <dd>
-        <span className={styles.side}>Before</span> <span>{shown(change.before)}</span>
-      </dd>
-      <dd>
-        <span className={styles.side}>After</span> <span>{shown(change.after)}</span>
-      </dd>
-    </div>
-  );
-}
-
-function shown(values: string[]): string {
-  return values.length > 0 ? values.join('\n') : 'Not set';
 }

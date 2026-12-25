@@ -5,6 +5,7 @@ import {
   type EntryForm,
   editEntryForm,
   editedEntryData,
+  firstResponseData,
   hasEffect,
   hasMoreDetails,
   newEntryForm,
@@ -94,6 +95,39 @@ describe('toEntryData', () => {
 
   it('rejects a value the schema does not allow', () => {
     expect(() => toEntryData(form({ severity: 6 as Severity }))).toThrow(DiaryDataError);
+  });
+});
+
+describe('"My response"', () => {
+  it('is nothing when empty', () => {
+    expect(firstResponseData(form())).toBeNull();
+  });
+
+  it('becomes a response at the entry’s when, with its tags', () => {
+    const data = firstResponseData(
+      form({
+        occurredAt: '2026-11-18T09:00',
+        response: {
+          bodyText: 'Snapped back',
+          tags: { tags: ['anger', 'stayed-calm'], tagGroups: { 'stayed-calm': 'self-control' } },
+        },
+      }),
+    );
+
+    expect(data).toMatchObject({
+      kind: 'response',
+      tags: ['anger', 'stayed-calm'],
+      tagGroups: { 'stayed-calm': 'self-control' },
+    });
+    expect(Date.parse(data!.occurredAt)).toBe(new Date(2026, 10, 18, 9, 0).getTime());
+  });
+
+  it('needs its text once it has tags', () => {
+    const tagged = form({ response: { bodyText: ' ', tags: { tags: ['anger'], tagGroups: {} } } });
+
+    expect(validateEntryForm(tagged)).toEqual({
+      responseText: 'Describe what you did, or remove its tags.',
+    });
   });
 });
 

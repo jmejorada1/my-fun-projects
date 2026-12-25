@@ -6,8 +6,14 @@ import {
   localDate,
   localDateTime,
   localIsoString,
+  MAX_NEXT_TIME_LENGTH,
+  normalizeTag,
   parseData,
+  type ResponseInput,
+  STARTER_TAGS,
   serializeEntry,
+  serializeResponse,
+  tagGroupOf,
 } from './diary-schema';
 
 const FULL: EntryInput = {
@@ -91,10 +97,7 @@ describe('serializeEntry and parseData', () => {
 });
 
 describe('parseData', () => {
-  it('ignores other kinds, so later responses do not break this version', () => {
-    expect(parseData({ schemaVersion: 1, kind: 'response', occurredAt: '2026-11-22' })).toEqual({
-      status: 'other',
-    });
+  it('ignores other kinds, so later ones do not break this version', () => {
     expect(parseData({ schemaVersion: 7, kind: 'something-new' })).toEqual({ status: 'other' });
   });
 
@@ -164,6 +167,169 @@ describe('parseData', () => {
     ['an array', []],
   ])('marks an entry with %s unreadable, rather than guessing', (_, data) => {
     expect(parseData(data)).toEqual({ status: 'unreadable' });
+  });
+});
+
+const RESPONSE: ResponseInput = {
+  occurredAt: '2026-11-22T09:15:00-05:00',
+  tags: ['honesty', 'stayed-calm'],
+  tagGroups: { 'stayed-calm': 'self-control' },
+  status: 'reported',
+  reportedTo: 'My manager',
+  outcome: 'helped',
+  nextTime: 'Raise it in the meeting itself, calmly, instead of waiting.',
+};
+
+describe('serializeResponse and parseData', () => {
+  it('round-trips every field through JSON', () => {
+    const data = serializeResponse(RESPONSE);
+
+    const parsed = parseData(JSON.parse(JSON.stringify(data)));
+
+    expect(data).toEqual({ schemaVersion: 1, kind: 'response', ...RESPONSE });
+    expect(parsed).toEqual({ status: 'response', response: data });
+  });
+
+  it('writes tags and tagGroups even when empty, and leaves unset optional fields out', () => {
+    expect(serializeResponse({ occurredAt: '2026-11-22T09:15:00Z' })).toEqual({
+      schemaVersion: 1,
+      kind: 'response',
+      occurredAt: '2026-11-22T09:15:00Z',
+      tags: [],
+      tagGroups: {},
+    });
+  });
+
+  it('normalizes tags, drops duplicates and blanks, and trims text', () => {
+    const data = serializeResponse({
+      occurredAt: '2026-11-22T09:15:00Z',
+      tags: ['Hard work!', 'hard-work', '  ', '!!!', 'Stayed  Calm'],
+      tagGroups: { 'stayed-calm': 'Self Control' },
+      reportedTo: '   ',
+      nextTime: '  Wait a day.  ',
+    });
+
+    expect(data.tags).toEqual(['hard-work', 'stayed-calm']);
+    expect(data.tagGroups).toEqual({ 'stayed-calm': 'self-control' });
+    expect(data).not.toHaveProperty('reportedTo');
+    expect(data.nextTime).toBe('Wait a day.');
+  });
+
+  it('keeps groups only for the response’s added tags, and gives a tag with none neutral', () => {
+    const data = serializeResponse({
+      occurredAt: '2026-11-22T09:15:00Z',
+      tags: ['anger', 'sulked', 'walked-out'],
+      tagGroups: { anger: 'positive', sulked: 'negative', unused: 'other' },
+    });
+
+    expect(data.tagGroups).toEqual({ sulked: 'negative', 'walked-out': 'neutral' });
+  });
+
+  it('accepts ten tags and rejects an eleventh', () => {
+    const ten = Array.from({ length: 10 }, (_, i) => `tag-${i}`);
+
+    expect(serializeResponse({ occurredAt: '2026-11-22', tags: ten }).tags).toHaveLength(10);
+    expect(() => serializeResponse({ occurredAt: '2026-11-22', tags: [...ten, 'tag-10'] })).toThrow(
+      DiaryDataError,
+    );
+  });
+
+  it('accepts "next time" at 1,000 characters and rejects one over', () => {
+    const at = 'x'.repeat(MAX_NEXT_TIME_LENGTH);
+
+    expect(serializeResponse({ occurredAt: '2026-11-22', nextTime: at }).nextTime).toBe(at);
+    expect(() => serializeResponse({ occurredAt: '2026-11-22', nextTime: `${at}x` })).toThrow(
+      DiaryDataError,
+    );
+  });
+
+  it.each<[string, Partial<ResponseInput>]>([
+    ['an unknown outcome', { outcome: 'great' as never }],
+    ['an unknown status', { status: 'filed' as never }],
+    ['an inherited key as outcome', { outcome: 'toString' as never }],
+    ['a bad occurredAt', { occurredAt: 'yesterday' }],
+  ])('rejects %s', (_, override) => {
+    expect(() => serializeResponse({ ...RESPONSE, ...override })).toThrow(DiaryDataError);
+  });
+
+  it('drops invalid optional values when reading, instead of failing', () => {
+    const parsed = parseData({
+      schemaVersion: 1,
+      kind: 'response',
+      occurredAt: '2026-11-22T09:15:00Z',
+      tags: ['anger', 4, '', 'sulked'],
+      tagGroups: { sulked: 7, anger: 'positive' },
+      status: 'filed',
+      reportedTo: 3,
+      outcome: 'great',
+      nextTime: null,
+    });
+
+    expect(parsed).toEqual({
+      status: 'response',
+      response: {
+        schemaVersion: 1,
+        kind: 'response',
+        occurredAt: '2026-11-22T09:15:00Z',
+        tags: ['anger', 'sulked'],
+        tagGroups: { sulked: 'neutral' },
+      },
+    });
+  });
+
+  it('fills in a response with no tags at all', () => {
+    expect(
+      parseData({ schemaVersion: 1, kind: 'response', occurredAt: '2026-11-22T09:15:00Z' }),
+    ).toEqual({
+      status: 'response',
+      response: {
+        schemaVersion: 1,
+        kind: 'response',
+        occurredAt: '2026-11-22T09:15:00Z',
+        tags: [],
+        tagGroups: {},
+      },
+    });
+  });
+
+  it.each<[string, unknown]>([
+    ['a newer schemaVersion', { schemaVersion: 2, kind: 'response', occurredAt: '2026-11-22' }],
+    ['no occurredAt', { schemaVersion: 1, kind: 'response' }],
+  ])('marks a response with %s unreadable', (_, data) => {
+    expect(parseData(data)).toEqual({ status: 'unreadable' });
+  });
+});
+
+describe('normalizeTag', () => {
+  it.each([
+    ['Hard work!', 'hard-work'],
+    ['  Stayed   calm ', 'stayed-calm'],
+    ['self--control', 'self-control'],
+    ['-leading and trailing-', 'leading-and-trailing'],
+    ['Café', 'café'],
+    ['!!!', ''],
+    ['a'.repeat(40), 'a'.repeat(32)],
+    [`${'a'.repeat(31)} b`, 'a'.repeat(31)],
+  ])('turns %j into %j', (typed, stored) => {
+    expect(normalizeTag(typed)).toBe(stored);
+  });
+});
+
+describe('tag groups', () => {
+  it('gives every starter tag a positive or negative group', () => {
+    expect(Object.keys(STARTER_TAGS)).toHaveLength(18);
+    expect(tagGroupOf('love', {})).toBe('positive');
+    expect(tagGroupOf('revenge', {})).toBe('negative');
+  });
+
+  it('keeps a starter tag in its own group, whatever was saved', () => {
+    expect(tagGroupOf('anger', { anger: 'positive' })).toBe('negative');
+  });
+
+  it('reads an added tag’s group from tagGroups, else neutral', () => {
+    expect(tagGroupOf('stayed-calm', { 'stayed-calm': 'self-control' })).toBe('self-control');
+    expect(tagGroupOf('sulked', {})).toBe('neutral');
+    expect(tagGroupOf('constructor', {})).toBe('neutral');
   });
 });
 

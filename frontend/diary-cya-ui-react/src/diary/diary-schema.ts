@@ -44,6 +44,56 @@ export type Source = keyof typeof SOURCES;
 export const SEVERITIES = [1, 2, 3, 4, 5] as const;
 export type Severity = (typeof SEVERITIES)[number];
 
+/** Where an incident stands, set on a response (A7). */
+export const RESPONSE_STATUSES = {
+  reported: 'Reported',
+  escalated: 'Escalated',
+  resolved: 'Resolved',
+} as const;
+export type ResponseStatus = keyof typeof RESPONSE_STATUSES;
+
+/** How one response went (R9). */
+export const OUTCOMES = {
+  helped: 'Helped',
+  'no-change': 'No change',
+  'made-worse': 'Made it worse',
+} as const;
+export type Outcome = keyof typeof OUTCOMES;
+
+/** The groups every diary has. The user can add more, named like tags (spec Q19). */
+export const BUILT_IN_GROUPS = {
+  positive: 'Positive',
+  negative: 'Negative',
+  neutral: 'Neutral',
+} as const;
+export type BuiltInGroup = keyof typeof BUILT_IN_GROUPS;
+
+/** The starter tags and their fixed groups. Any other tag's group is saved in `tagGroups`. */
+export const STARTER_TAGS: Readonly<Record<string, 'positive' | 'negative'>> = {
+  courage: 'positive',
+  forgiveness: 'positive',
+  'hard-work': 'positive',
+  honesty: 'positive',
+  love: 'positive',
+  patience: 'positive',
+  respect: 'positive',
+  sacrifice: 'positive',
+  anger: 'negative',
+  arrogance: 'negative',
+  avoidance: 'negative',
+  blame: 'negative',
+  deception: 'negative',
+  defensiveness: 'negative',
+  fear: 'negative',
+  hate: 'negative',
+  resentment: 'negative',
+  revenge: 'negative',
+};
+
+export const MAX_TAGS = 10;
+export const MAX_TAG_LENGTH = 32;
+export const MAX_NEXT_TIME_LENGTH = 1000;
+
 export interface EntryData {
   schemaVersion: typeof SCHEMA_VERSION;
   kind: 'entry';
@@ -68,13 +118,36 @@ export type EntryInput = Partial<Omit<EntryData, 'schemaVersion' | 'kind' | 'occ
   occurredAt: string;
 };
 
+/** A response: something I did or how I reacted (spec §4.4, D5). */
+export interface ResponseData {
+  schemaVersion: typeof SCHEMA_VERSION;
+  kind: 'response';
+  occurredAt: string;
+  tags: string[];
+  /** The group of each tag that isn't a starter tag, by tag. */
+  tagGroups: Record<string, string>;
+  status?: ResponseStatus;
+  /** Who I reported or escalated it to. */
+  reportedTo?: string;
+  outcome?: Outcome;
+  /** What I'd do differently next time. */
+  nextTime?: string;
+}
+
+export type ResponseInput = Partial<Omit<ResponseData, 'schemaVersion' | 'kind' | 'occurredAt'>> & {
+  occurredAt: string;
+};
+
 /**
- * `other` is a kind this version doesn't know (ignored, so later kinds such
- * as responses don't break it). `unreadable` is an entry it can't trust: no
- * data, a different schemaVersion, or no valid occurredAt.
+ * `other` is a kind this version doesn't know (ignored, so later kinds don't
+ * break it). `unreadable` is an entry or response it can't trust: no data, a
+ * different schemaVersion, or no valid occurredAt.
  */
 export type ParsedData =
-  { status: 'entry'; entry: EntryData } | { status: 'other' } | { status: 'unreadable' };
+  | { status: 'entry'; entry: EntryData }
+  | { status: 'response'; response: ResponseData }
+  | { status: 'other' }
+  | { status: 'unreadable' };
 
 export class DiaryDataError extends Error {}
 
@@ -82,13 +155,74 @@ export function parseData(data: unknown): ParsedData {
   if (!isRecord(data) || typeof data['kind'] !== 'string') {
     return { status: 'unreadable' };
   }
-  if (data['kind'] !== 'entry') {
+  const kind = data['kind'];
+  if (kind !== 'entry' && kind !== 'response') {
     return { status: 'other' };
   }
   if (data['schemaVersion'] !== SCHEMA_VERSION || !isDate(data['occurredAt'])) {
     return { status: 'unreadable' };
   }
-  return { status: 'entry', entry: readEntry(data, data['occurredAt'] as string) };
+  const occurredAt = data['occurredAt'] as string;
+  return kind === 'entry'
+    ? { status: 'entry', entry: readEntry(data, occurredAt) }
+    : { status: 'response', response: readResponse(data, occurredAt) };
+}
+
+/**
+ * A typed tag or group name as stored: lowercase, spaces become hyphens,
+ * anything but letters, digits and hyphens is dropped, at most 32
+ * characters. "Hard work!" becomes `hard-work`.
+ */
+export function normalizeTag(text: string): string {
+  return text
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, '-')
+    .replace(/[^\p{L}\p{N}-]/gu, '')
+    .replace(/-+/g, '-')
+    .replace(/^-/, '')
+    .slice(0, MAX_TAG_LENGTH)
+    .replace(/-$/, '');
+}
+
+/** A tag's group: a starter tag's own, else the one saved with it, else neutral. */
+export function tagGroupOf(tag: string, tagGroups: Readonly<Record<string, string>>): string {
+  return (
+    ownValue(STARTER_TAGS, tag) ?? ownValue(tagGroups, tag) ?? ('neutral' satisfies BuiltInGroup)
+  );
+}
+
+export function isStarterTag(tag: string): boolean {
+  return ownValue(STARTER_TAGS, tag) !== undefined;
+}
+
+export function serializeResponse(input: ResponseInput): ResponseData {
+  if (!isDate(input.occurredAt)) {
+    throw new DiaryDataError('When I did it must be a valid date and time.');
+  }
+  check(input.status === undefined || isOwnKey(RESPONSE_STATUSES, input.status), 'Unknown status.');
+  check(input.outcome === undefined || isOwnKey(OUTCOMES, input.outcome), 'Unknown outcome.');
+  const nextTime = input.nextTime?.trim() || undefined;
+  check(
+    (nextTime?.length ?? 0) <= MAX_NEXT_TIME_LENGTH,
+    `“Next time” can be at most ${MAX_NEXT_TIME_LENGTH} characters.`,
+  );
+  const tags = unique((input.tags ?? []).map(normalizeTag).filter(Boolean));
+  check(tags.length <= MAX_TAGS, `A response can have at most ${MAX_TAGS} tags.`);
+
+  const response: ResponseData = {
+    schemaVersion: SCHEMA_VERSION,
+    kind: 'response',
+    occurredAt: input.occurredAt,
+    tags,
+    tagGroups: addedTagGroups(tags, input.tagGroups ?? {}),
+  };
+  return withOptionalFields(response, {
+    status: input.status,
+    reportedTo: input.reportedTo?.trim() || undefined,
+    outcome: input.outcome,
+    nextTime,
+  });
 }
 
 export function serializeEntry(input: EntryInput): EntryData {
@@ -167,10 +301,55 @@ function readEntry(data: Record<string, unknown>, occurredAt: string): EntryData
   });
 }
 
+function readResponse(data: Record<string, unknown>, occurredAt: string): ResponseData {
+  const tags = unique(strings(data['tags']).filter(Boolean));
+  const saved = isRecord(data['tagGroups']) ? data['tagGroups'] : {};
+  const tagGroups = Object.fromEntries(
+    Object.entries(saved).filter(
+      (pair): pair is [string, string] => typeof pair[1] === 'string' && pair[1] !== '',
+    ),
+  );
+  const response: ResponseData = {
+    schemaVersion: SCHEMA_VERSION,
+    kind: 'response',
+    occurredAt,
+    tags,
+    tagGroups: addedTagGroups(tags, tagGroups),
+  };
+  const status = data['status'];
+  const outcome = data['outcome'];
+  return withOptionalFields(response, {
+    status: typeof status === 'string' && isOwnKey(RESPONSE_STATUSES, status) ? status : undefined,
+    reportedTo: typeof data['reportedTo'] === 'string' ? data['reportedTo'] : undefined,
+    outcome: typeof outcome === 'string' && isOwnKey(OUTCOMES, outcome) ? outcome : undefined,
+    nextTime: typeof data['nextTime'] === 'string' ? data['nextTime'] : undefined,
+  });
+}
+
+/** The group of each of the tags that isn't a starter tag, normalized; neutral when none was given. */
+function addedTagGroups(
+  tags: string[],
+  given: Readonly<Record<string, string>>,
+): Record<string, string> {
+  const added = tags.filter((tag) => !isStarterTag(tag));
+  return Object.fromEntries(
+    added.map((tag) => [tag, normalizeTag(ownValue(given, tag) ?? '') || 'neutral']),
+  );
+}
+
 /** Adds only the fields that have a value, so absent stays absent. */
-function withOptionalFields(entry: EntryData, optional: Partial<EntryData>): EntryData {
+function withOptionalFields<T extends object>(base: T, optional: Partial<T>): T {
   const defined = Object.entries(optional).filter(([, value]) => value !== undefined);
-  return { ...entry, ...Object.fromEntries(defined) };
+  return { ...base, ...Object.fromEntries(defined) };
+}
+
+/** A record lookup that ignores inherited keys, so a tag named `constructor` is just a tag. */
+function ownValue<V>(record: Readonly<Record<string, V>>, key: string): V | undefined {
+  return Object.hasOwn(record, key) ? record[key] : undefined;
+}
+
+function isOwnKey<K extends string>(record: Readonly<Record<K, unknown>>, key: string): key is K {
+  return Object.hasOwn(record, key);
 }
 
 function check(condition: boolean, message: string): void {

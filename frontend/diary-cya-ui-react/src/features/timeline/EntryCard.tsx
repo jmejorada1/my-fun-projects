@@ -1,8 +1,11 @@
 import { Link } from 'react-router';
 import { CATEGORIES, SETTINGS, SEVERITIES, type Severity } from '../../diary/diary-schema';
 import { type EntryFieldKey, entryFields, formatDateTime } from '../../diary/entry-fields';
+import { type DiaryResponse, ENTRY_STATUSES, entryStatus } from '../../diary/responses';
+import { entryTags } from '../../diary/tags';
 import { type DiaryEntry, type Person, daysLate, needsDetails } from '../../diary/timeline';
 import { EntryFieldList } from '../../shared/EntryFieldList';
+import { TagChip } from '../../shared/TagChip';
 import { Button, buttonClassName } from '../../shared/ui/Button';
 import { Chip } from '../../shared/ui/Chip';
 import text from '../../shared/ui/Text.module.css';
@@ -22,16 +25,20 @@ const MORE_FIELDS = new Set<EntryFieldKey>([
 interface EntryCardProps {
   entry: DiaryEntry;
   people: ReadonlyMap<number, Person>;
+  /** The entry's responses, oldest first. */
+  responses: readonly DiaryResponse[];
   deleting: boolean;
   onDelete: (entry: DiaryEntry) => void;
 }
 
-export function EntryCard({ entry, people, deleting, onDelete }: EntryCardProps) {
+export function EntryCard({ entry, people, responses, deleting, onDelete }: EntryCardProps) {
   const { data } = entry;
   const name = (id: number) => people.get(id)?.displayName ?? `Unknown person #${id}`;
   const person = people.get(entry.personId);
   const late = daysLate(entry);
   const more = entryFields(entry, name).filter((f) => MORE_FIELDS.has(f.key));
+  const status = entryStatus(responses);
+  const tags = entryTags(responses);
 
   return (
     <article className={styles.card}>
@@ -50,6 +57,11 @@ export function EntryCard({ entry, people, deleting, onDelete }: EntryCardProps)
           )}
           {needsDetails(entry) && (
             <span className={`${styles.badge} ${styles.needsDetails}`}>needs details</span>
+          )}
+          {status !== 'open' && (
+            <span className={`${styles.badge} ${styles.status}`}>
+              {ENTRY_STATUSES[status].toLowerCase()}
+            </span>
           )}
           {entry.revision > 1 && (
             <span className={styles.badge} title={`Last edited ${formatDateTime(entry.updatedAt)}`}>
@@ -70,6 +82,23 @@ export function EntryCard({ entry, people, deleting, onDelete }: EntryCardProps)
           ))}
           {data.severity && <SeverityMeter level={data.severity} />}
         </ul>
+      )}
+
+      {responses.length > 0 && (
+        <div className={styles.responses}>
+          <span className={text.muted}>
+            {responses.length} {responses.length === 1 ? 'response' : 'responses'}
+          </span>
+          {tags.length > 0 && (
+            <ul className={styles.tags} aria-label="Tags on my responses">
+              {tags.map(({ tag, group }) => (
+                <li key={`${group}/${tag}`}>
+                  <TagChip tag={tag} group={group} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       )}
 
       {more.length > 0 && (

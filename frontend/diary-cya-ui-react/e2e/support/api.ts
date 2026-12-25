@@ -1,6 +1,11 @@
 import { type APIRequestContext, type APIResponse, expect } from '@playwright/test';
 import type { DiaryUser } from '../../src/core/session.ts';
-import { type EntryInput, serializeEntry } from '../../src/diary/diary-schema.ts';
+import {
+  type EntryInput,
+  type ResponseInput,
+  serializeEntry,
+  serializeResponse,
+} from '../../src/diary/diary-schema.ts';
 import { slugify } from '../../src/diary/slug.ts';
 import type { Context, Person } from '../../src/diary/timeline.ts';
 import { API_URL } from './env.ts';
@@ -84,6 +89,30 @@ export class DiaryApi {
       this.request.patch(`${API_URL}/posts/${postId}`, {
         headers: this.headers(),
         data: { userId: this.user.id, bodyText, data: serializeEntry(input) },
+      }),
+    );
+  }
+
+  /** A response to an entry: a reply with response data. */
+  createResponse(entryId: number, bodyText: string, input: ResponseInput): Promise<{ id: number }> {
+    return send(
+      this.request.post(`${API_URL}/posts/${entryId}/replies`, {
+        headers: this.headers(),
+        data: { userId: this.user.id, bodyText, data: serializeResponse(input) },
+      }),
+    );
+  }
+
+  /** An edit of a response, with its whole data. */
+  editResponse(
+    postId: number,
+    bodyText: string,
+    input: ResponseInput,
+  ): Promise<{ revision: number }> {
+    return send(
+      this.request.patch(`${API_URL}/posts/${postId}`, {
+        headers: this.headers(),
+        data: { userId: this.user.id, bodyText, data: serializeResponse(input) },
       }),
     );
   }

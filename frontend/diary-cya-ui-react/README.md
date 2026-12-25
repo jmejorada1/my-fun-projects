@@ -9,8 +9,10 @@ respond better next time. It runs on the posts API, under its own
 **Status:** in progress
 ([implementation plan](../../docs/specs/diary-cya-ui-react/implementation-plan.md)).
 You can log entries, find them on the timeline with filters and search,
-open one to see every field, edit it, and delete it. Every edit keeps
-the version it replaced, in the entry's History. Before you log real
+open one to see every field, edit it, and delete it. You can log your
+own responses to each entry, tagged and with how they went, and see
+lessons from earlier incidents with the same person. Every edit of an
+entry or a response keeps the version it replaced, in its History. Before you log real
 incidents, work through [Using it for real](#using-it-for-real) and the
 plan's
 [real-use checkpoint](../../docs/specs/diary-cya-ui-react/implementation-plan.md#real-use-checkpoint).
@@ -89,6 +91,22 @@ replaced: the entry's History lists every earlier version, newest
 first, with what each edit changed. Saving without changing anything
 records nothing. An entry stays with the person it was logged against;
 to move it, delete it and log it again.
+
+To record how you responded, open the entry and choose Add response:
+what you did or said, when, its tags, an optional status (reported,
+escalated or resolved, and who to), and how it went: an outcome and
+what you'd do differently next time. Those two are often known only
+later, so edit the response to add them then; the edit keeps the
+earlier version in that response's History. When you log a new entry,
+"My response" saves a first response with it.
+
+Tags come in groups: positive and negative starter tags, neutral, and
+any group you name when you add a tag. A tag you've used before
+suggests the group you last saved it in. The timeline shows each
+entry's status and the tags on its responses in their groups' colors,
+and filters by tag, outcome and status. Once you pick a person on the
+log page, a Lessons panel lists the newest outcomes and "next time"
+notes from responses to earlier entries about them.
 
 Deleting an entry hides it from the diary but keeps it in the database.
 A record that can lose entries is weaker evidence, so prefer editing.

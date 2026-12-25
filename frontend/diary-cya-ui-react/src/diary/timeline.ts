@@ -1,5 +1,6 @@
 /** Timeline logic (spec §4.7): plain functions over loaded entries, no framework. */
-import { type Category, type EntryData, localDate } from './diary-schema';
+import { type Category, type EntryData, type Outcome, localDate } from './diary-schema';
+import { type DiaryResponse, type EntryStatus, NO_RESPONSES, entryStatus } from './responses';
 
 /** A context a person belongs to: one of the diary domain's resource categories. */
 export interface Context {
@@ -33,6 +34,11 @@ export interface TimelineFilters {
   /** A context's name, matched against the primary person. */
   context: string | null;
   category: Category | null;
+  /** A tag on any of the entry's responses. */
+  tag: string | null;
+  /** An outcome of any of the entry's responses. */
+  outcome: Outcome | null;
+  status: EntryStatus | null;
   /** Inclusive local dates, `YYYY-MM-DD`. */
   from: string | null;
   to: string | null;
@@ -43,6 +49,9 @@ export const NO_FILTERS: TimelineFilters = {
   personId: null,
   context: null,
   category: null,
+  tag: null,
+  outcome: null,
+  status: null,
   from: null,
   to: null,
   text: '',
@@ -80,25 +89,40 @@ export function filterEntries(
   entries: DiaryEntry[],
   filters: TimelineFilters,
   people: ReadonlyMap<number, Person>,
+  responses: ReadonlyMap<number, readonly DiaryResponse[]>,
 ): DiaryEntry[] {
   const text = filters.text.trim().toLowerCase();
   return entries.filter((entry) => {
     const day = localDate(new Date(entry.data.occurredAt));
+    const theirs = responses.get(entry.id) ?? NO_RESPONSES;
     return (
       (filters.personId === null || peopleIn(entry).includes(filters.personId)) &&
       (filters.context === null || people.get(entry.personId)?.context.name === filters.context) &&
       (filters.category === null || entry.data.categories.includes(filters.category)) &&
+      (filters.tag === null || theirs.some((r) => r.data.tags.includes(filters.tag!))) &&
+      (filters.outcome === null || theirs.some((r) => r.data.outcome === filters.outcome)) &&
+      (filters.status === null || entryStatus(theirs) === filters.status) &&
       (filters.from === null || day >= filters.from) &&
       (filters.to === null || day <= filters.to) &&
-      (text === '' || searchableText(entry, people).includes(text))
+      (text === '' || searchableText(entry, theirs, people).includes(text))
     );
   });
 }
 
-function searchableText(entry: DiaryEntry, people: ReadonlyMap<number, Person>): string {
+function searchableText(
+  entry: DiaryEntry,
+  responses: readonly DiaryResponse[],
+  people: ReadonlyMap<number, Person>,
+): string {
   const { quotes, impact, feelings } = entry.data;
   const names = peopleIn(entry).map((id) => people.get(id)?.displayName ?? '');
-  return [entry.bodyText, ...quotes, impact ?? '', feelings ?? '', ...names]
+  const said = responses.flatMap((r) => [
+    r.bodyText,
+    r.data.reportedTo ?? '',
+    r.data.nextTime ?? '',
+    ...r.data.tags,
+  ]);
+  return [entry.bodyText, ...quotes, impact ?? '', feelings ?? '', ...names, ...said]
     .join('\n')
     .toLowerCase();
 }

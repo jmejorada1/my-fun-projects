@@ -1,5 +1,6 @@
 import type { DiaryUser } from '../core/session';
-import type { EntryData } from '../diary/diary-schema';
+import type { EntryData, ResponseData } from '../diary/diary-schema';
+import type { DiaryResponse } from '../diary/responses';
 import type { Context, DiaryEntry, Person } from '../diary/timeline';
 import { jsonResponse } from './fetch';
 
@@ -41,6 +42,33 @@ export function diaryEntry(
   };
 }
 
+export function responseData(overrides: Partial<ResponseData> = {}): ResponseData {
+  return {
+    schemaVersion: 1,
+    kind: 'response',
+    occurredAt: '2026-11-21T09:00:00-05:00',
+    tags: [],
+    tagGroups: {},
+    ...overrides,
+  };
+}
+
+export function diaryResponse(
+  overrides: Partial<Omit<DiaryResponse, 'data'>> = {},
+  data: Partial<ResponseData> = {},
+): DiaryResponse {
+  return {
+    id: 101,
+    entryId: 1,
+    bodyText: 'Raised it with my manager.',
+    createdAt: '2026-11-21T14:05:00Z',
+    updatedAt: '2026-11-21T14:05:00Z',
+    revision: 1,
+    data: responseData(data),
+    ...overrides,
+  };
+}
+
 export function peopleMap(...people: Person[]): ReadonlyMap<number, Person> {
   return new Map(people.map((p) => [p.id, p]));
 }
@@ -58,6 +86,20 @@ export function resourceJson(person: Person) {
     displayName: person.displayName,
     category: person.context,
     postCount: 0,
+  };
+}
+
+/** A response as `GET /users/{id}/posts` returns it: a reply to its entry. */
+export function replyJson(response: DiaryResponse, personId = ALEX.id) {
+  return {
+    id: response.id,
+    resourceId: personId,
+    parentPostId: response.entryId,
+    bodyText: response.bodyText,
+    data: response.data,
+    createdAt: response.createdAt,
+    updatedAt: response.updatedAt,
+    revision: response.revision,
   };
 }
 

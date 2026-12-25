@@ -45,6 +45,26 @@
   --shadow-raised: 0 12px 40px rgb(36 33 29 / 0.18);
 
   --page-width: 46rem;
+
+  /* Tag groups (spec §4.4): a soft fill and a stronger edge. Text stays --text. */
+  --tag-positive-bg: #e2f0e4;
+  --tag-positive-edge: #3d7a4a;
+  --tag-negative-bg: #f7e3dc;
+  --tag-negative-edge: #a8452a;
+  --tag-neutral-bg: #efebe4;
+  --tag-neutral-edge: #8a8277;
+  --tag-1-bg: #ece5f5;
+  --tag-1-edge: #6b4c9a;
+  --tag-2-bg: #dff0ef;
+  --tag-2-edge: #2f7a75;
+  --tag-3-bg: #f6edd5;
+  --tag-3-edge: #8a6414;
+  --tag-4-bg: #e1ebf6;
+  --tag-4-edge: #3b6aa0;
+  --tag-5-bg: #f6e1ec;
+  --tag-5-edge: #9a3f6e;
+  --tag-6-bg: #ebeed9;
+  --tag-6-edge: #5f6b1f;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -65,6 +85,25 @@
     --overlay: rgb(0 0 0 / 0.6);
     --shadow: 0 1px 2px rgb(0 0 0 / 0.3);
     --shadow-raised: 0 12px 40px rgb(0 0 0 / 0.5);
+
+    --tag-positive-bg: #1f3324;
+    --tag-positive-edge: #7fbf8c;
+    --tag-negative-bg: #3d2620;
+    --tag-negative-edge: #e79a82;
+    --tag-neutral-bg: #2b2925;
+    --tag-neutral-edge: #8f887e;
+    --tag-1-bg: #2d2538;
+    --tag-1-edge: #b9a1dc;
+    --tag-2-bg: #1d3332;
+    --tag-2-edge: #7cc4be;
+    --tag-3-bg: #36301c;
+    --tag-3-edge: #d8b660;
+    --tag-4-bg: #1f2b3a;
+    --tag-4-edge: #8fb3df;
+    --tag-5-bg: #3a2230;
+    --tag-5-edge: #dd94bb;
+    --tag-6-bg: #2c301c;
+    --tag-6-edge: #b7c271;
   }
 }
 

@@ -1,6 +1,6 @@
 import type { Page, TestInfo } from '@playwright/test';
 import { type DiaryApi, uniqueName } from './support/api.ts';
-import { daysAgo, expect, openEntry, signIn, test } from './support/fixtures.ts';
+import { daysAgo, expect, openEntry, pickPerson, signIn, test } from './support/fixtures.ts';
 import {
   COLOR_SCHEMES,
   captureScreen,
@@ -51,12 +51,25 @@ test('timeline screen', async ({ page, api }, testInfo) => {
 });
 
 test('log entry screen, every section open', async ({ page, api }, testInfo) => {
-  await api.createPerson(uniqueName('Alex Rivera'));
+  const person = await api.createPerson(uniqueName('Alex Rivera'));
+  const { id } = await api.createEntry(person, 'Took credit for my design.', {
+    occurredAt: daysAgo(9).toISOString(),
+  });
+  await api.createResponse(id, 'Corrected it in the meeting, sharply.', {
+    occurredAt: daysAgo(9).toISOString(),
+    tags: ['anger', 'honesty'],
+    outcome: 'no-change',
+    nextTime: 'Send a short recap with the design history instead.',
+  });
   await signIn(page, api.user);
   await page.goto('/entries/new');
+  await pickPerson(page, 'Who did it', person);
+  await page.getByText(/^Lessons from earlier incidents/).click();
   await page.getByText('More details', { exact: true }).click();
   await page.getByText('Effect on me', { exact: true }).click();
+  await page.getByText('My response', { exact: true }).click();
   await expect(page.getByLabel('How it made me feel')).toBeVisible();
+  await expect(page.getByLabel('New tag')).toBeVisible();
   await checkScreen(page, testInfo, 'log-entry');
 });
 
@@ -101,4 +114,55 @@ test('edit entry screen', async ({ page, api }, testInfo) => {
   await page.goto(`/entries/${id}/edit`);
   await expect(page.getByLabel('Impact on my work, career or wellbeing')).toBeVisible();
   await checkScreen(page, testInfo, 'edit-entry');
+});
+
+test('entry detail screen, with responses', async ({ page, api }, testInfo) => {
+  const person = await api.createPerson(uniqueName('Alex Rivera'));
+  const occurredAt = daysAgo(4, 2).toISOString();
+  const body = 'Dismissed my estimate in planning and gave the work to someone else.';
+  const { id } = await api.createEntry(person, body, {
+    occurredAt,
+    setting: 'meeting',
+    categories: ['devalued', 'overlooked'],
+    severity: 3,
+  });
+  await api.createResponse(id, 'Said nothing in the meeting.', {
+    occurredAt,
+    tags: ['avoidance', 'fear'],
+    outcome: 'no-change',
+  });
+  const reported = {
+    occurredAt: daysAgo(2).toISOString(),
+    tags: ['honesty', 'stayed-calm'],
+    tagGroups: { 'stayed-calm': 'self-control' },
+    status: 'reported' as const,
+    reportedTo: 'My manager',
+  };
+  const text = 'Raised it with my manager in our 1:1.';
+  const { id: later } = await api.createResponse(id, text, reported);
+  await api.editResponse(later, text, { ...reported, outcome: 'helped' });
+  await api.editResponse(later, text, {
+    ...reported,
+    outcome: 'helped',
+    nextTime: 'Bring the estimate’s numbers to the meeting itself.',
+  });
+  await signIn(page, api.user);
+  await openEntry(page, body);
+  await page.getByText(/^History: /).click();
+  await expect(page.getByRole('heading', { name: 'Version 2', level: 4 })).toBeVisible();
+  await checkScreen(page, testInfo, 'entry-detail-responses');
+});
+
+test('add response screen', async ({ page, api }, testInfo) => {
+  const person = await api.createPerson(uniqueName('Alex Rivera'));
+  const { id } = await api.createEntry(person, 'Interrupted me three times.', {
+    occurredAt: daysAgo(1).toISOString(),
+  });
+  await signIn(page, api.user);
+  await page.goto(`/entries/${id}/responses/new`);
+  await page.getByRole('checkbox', { name: 'patience', exact: true }).check();
+  await page.getByLabel('Status').selectOption({ label: 'Escalated' });
+  await page.getByLabel('Its group').selectOption({ label: 'New group…' });
+  await expect(page.getByLabel('Reported or escalated to')).toBeVisible();
+  await checkScreen(page, testInfo, 'add-response');
 });

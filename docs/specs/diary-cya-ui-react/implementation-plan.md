@@ -47,9 +47,9 @@ service and quality-gate component `diary-ui-react`, port variable
 | [2. Backups and wipe guard](#phase-2-backups-and-wipe-guard) | `db-backup.sh`, `db-restore.sh`, the wipe guard | [T8, T9](spec.md#6-implementation-tasks) | No | — | — | Done by the Angular diary |
 | [3. Domain, scaffold and login](#phase-3-domain-scaffold-and-login) | `diary/cya` domain, the React app, login | [T1, T10, T16](spec.md#6-implementation-tasks), parts of [T7, T11, T17](spec.md#6-implementation-tasks) | Seed only | `V19` | — | Implemented, manual checks pending. Domain seed done by the Angular diary |
 | [4. Log entries and the timeline](#phase-4-log-entries-and-the-timeline) | Log, list, filter and delete entries | Parts of [T11–T14, T17](spec.md#6-implementation-tasks) | No | — | **Starts** (append-only) | Implemented, manual checks pending |
-| [5. Editing and history](#phase-5-editing-and-history) | Editable `data`, revisions, entry detail | [T3](spec.md#6-implementation-tasks), parts of [T6, T11, T14, T15](spec.md#6-implementation-tasks) | Yes | `V20` | Edits leave history | Implemented, manual checks pending |
-| [6. Responses and tags](#phase-6-responses-and-tags) | Responses, tag groups, status, outcomes, lessons | Parts of [T11–T15](spec.md#6-implementation-tasks) | No | — | Full entry model, responses tracked | **Next** |
-| [7. Screenshots](#phase-7-screenshots) | Attachments in the API and the UI | [T4, T5](spec.md#6-implementation-tasks), parts of [T6, T11, T13–T15](spec.md#6-implementation-tasks) | Yes | `V21` | Evidence | Not started |
+| [5. Editing and history](#phase-5-editing-and-history) | Editable `data`, revisions, entry detail | [T3](spec.md#6-implementation-tasks), parts of [T6, T11, T14, T15](spec.md#6-implementation-tasks) | Yes | `V20` | Edits leave history | Implemented; manual checks automated in Playwright |
+| [6. Responses and tags](#phase-6-responses-and-tags) | Responses, tag groups, status, outcomes, lessons | [T12](spec.md#6-implementation-tasks), parts of [T11, T13–T15](spec.md#6-implementation-tasks) | No | — | Full entry model, responses tracked | Implemented; manual checks automated in Playwright |
+| [7. Screenshots](#phase-7-screenshots) | Attachments in the API and the UI | [T4, T5](spec.md#6-implementation-tasks), parts of [T6, T11, T13–T15](spec.md#6-implementation-tasks) | Yes | `V21` | Evidence | **Next** |
 | [8. People and rename](#phase-8-people-and-rename) | People pages with counts and lessons, renaming a person | [T2](spec.md#6-implementation-tasks), parts of [T11, T15, T17](spec.md#6-implementation-tasks) | Yes | — | Phase 1 complete | Not started |
 
 [Task coverage](#task-coverage) shows where each part of every spec task
@@ -64,7 +64,9 @@ lands, so nothing falls between phases.
 - `./scripts/docker-run.sh` brings the whole stack up, and the phase's
   manual checks pass on it.
 - The IMDB Angular app still works: its tests pass, and a post can be
-  created, edited and deleted on `http://localhost:${FRONTEND_PORT}`.
+  created and deleted on `http://localhost:${FRONTEND_PORT}`. (It has
+  no edit screen; its PATCH contract is checked at the API, see
+  [Phase 5](#phase-5-editing-and-history)'s check 3.)
   The paused Angular diary's tests still pass.
 - `./scripts/k8s-verify-static.sh` still passes.
 - The docs the phase changes are updated in the same PR (listed per
@@ -397,15 +399,23 @@ behind ([N3](spec.md#2-requirements-traceability),
   to end.
 - UI: history lists earlier versions; an edit sends the whole `data`.
 
-**Manual checks**
+**Manual checks**, each now a Playwright test in
+`frontend/diary-cya-ui-react/e2e/` (added in Phase 6):
 
 1. Edit an entry twice. History shows two earlier versions, newest
-   first, with what changed.
-2. Save without changing anything: no new version.
+   first, with what changed. `log-entry.e2e.ts`: "two edits through
+   the form leave two earlier versions, newest first".
+2. Save without changing anything: no new version. `log-entry.e2e.ts`:
+   "saving an edit without changes records no new version".
 3. Edit a post in the IMDB Angular app: still works, and its `data` is
-   kept.
+   kept. The IMDB app has no edit screen, so this is checked at the
+   API: `imdb-compat.e2e.ts` sends the PATCH an older client sends
+   (`userId`, `bodyText`, no `data`) to an `imdb/bigotry` post, and
+   finds its `data` kept and one revision recorded.
 4. Entries logged in [Phase 4](#phase-4-log-entries-and-the-timeline)
    open and edit normally (they start at revision 1).
+   `log-entry.e2e.ts`: "an entry saved before editing existed opens and
+   edits normally", with only the data fields Phase 4 required.
 
 **Done when:** no edit can be made without leaving the earlier version.
 
@@ -491,22 +501,71 @@ revisions already exist in `posts`, so this phase is UI only.
   newest five for the picked person and nothing for a new one; the tag
   and outcome filters combine with the others.
 
-**Manual checks**
+**Manual checks**, each a Playwright test in
+`frontend/diary-cya-ui-react/e2e/responses.e2e.ts`:
 
 1. Add three responses to an entry: one tagged `anger`, one with a new
    tag in a new group, one with status `reported`. The timeline shows
-   `reported` and the three tags in their groups' colors.
+   `reported` and the three tags in their groups' colors. "three
+   responses: the timeline shows the status and each tag in its
+   group's color" (it compares the chips' computed colors).
 2. Edit a response; its History shows the earlier version.
 3. Use the new tag again: the picker suggests the group it was saved
-   with.
+   with. "a tag used before suggests the group it was saved with".
 4. A day later, edit the `anger` response to add outcome `made-worse`
    and a "next time" note. History shows the version without them.
+   Checks 2 and 4 are one test, "adding an outcome and a note to a
+   response keeps the version without them", which edits straight
+   away: a test can't wait a day, and the server sets the times.
 5. Log a new entry about the same person: the Lessons panel shows that
-   note and outcome.
+   note and outcome. "logging a new entry about the same person shows
+   earlier lessons", which also checks a person with none shows no
+   panel.
 
 **Done when:** every response field in
 [§4.4](spec.md#44-entry-and-response-schemas) can be logged, edited and
 filtered on, and past lessons show when logging a new incident.
+
+**Implementation notes (2026-12-24)**
+
+Choices the spec left open, made while building this phase:
+
+- **"My response" takes the entry's "when".** Logged with the incident,
+  it most likely happened then; editing the response can change it. The
+  other choice was "now", the default for "Add response". It holds text
+  and tags only, as [§4.7](spec.md#47-frontend) lists; status, outcome
+  and "next time" are on the entry's page.
+- **No replies list call.** `GET /users/{id}/posts` already returns
+  replies, so the diary loads responses with entries. The API layer
+  adds only `createReply`.
+- **Tags:** besides [§4.4](spec.md#44-entry-and-response-schemas)'s
+  rules, runs of hyphens become one, a leading or trailing hyphen is
+  dropped, and letters include non-ASCII ones (`café`). A tag over 32
+  characters is cut, not refused. An eleventh tag is refused on save,
+  and the picker won't offer one.
+- **Groups:** a starter tag always keeps its own group, whatever
+  `tagGroups` says. An added tag saved without a group, which only data
+  written outside the picker can be, reads as `neutral`. An added
+  group's color is one of six, picked from its name, so two added
+  groups can share a color; their names tell them apart.
+- **The picker** shows every group with tags to offer: the starter tags,
+  tags used before (in the group they were last saved with) and the
+  response's own. A typed tag that was used before preselects its last
+  group, which can be changed. "Last" is by when the response was last
+  saved.
+- **Status:** the timeline shows a status badge only when it isn't
+  `open`, so cards without responses stay quiet; the status filter
+  still offers Open. A tie in `occurredAt` goes to the later post.
+- **Lessons panel:** on the log page only (not when editing), and
+  absent when the person has none. It says "The newest 5 of N" when
+  there are more; the link to the rest waits for
+  [Phase 8](#phase-8-people-and-rename)'s People pages.
+- **Routes:** `/entries/:id/responses/new` and
+  `/entries/:id/responses/:responseId/edit`. Responses list oldest
+  first on the entry, so they read as the incident's story. Each edited
+  response's history loads with the page and shows folded.
+- **The unreadable count** now counts responses too: "N entries or
+  responses couldn't be read".
 
 ---
 

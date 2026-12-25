@@ -1,14 +1,17 @@
 import {
   type Category,
   type EntryData,
+  type ResponseData,
   type Setting,
   type Severity,
   type Source,
   localDateTime,
   localIsoString,
   serializeEntry,
+  serializeResponse,
 } from '../../diary/diary-schema';
 import type { DiaryEntry } from '../../diary/timeline';
+import { NO_TAGS, type TagSelection } from '../../shared/tag-picker';
 
 /** What the log entry form holds, in the shapes its inputs use. */
 export interface EntryForm {
@@ -28,6 +31,8 @@ export interface EntryForm {
   actionableFeedback: boolean | null;
   impact: string;
   feelings: string;
+  /** "My response", for a new entry: saved as its first response. */
+  response: { bodyText: string; tags: TagSelection };
 }
 
 export type PeopleField = 'involvedIds' | 'witnessIds';
@@ -36,6 +41,7 @@ export interface EntryFormErrors {
   personId?: string;
   bodyText?: string;
   occurredAt?: string;
+  responseText?: string;
 }
 
 export function newEntryForm(now: Date): EntryForm {
@@ -54,8 +60,11 @@ export function newEntryForm(now: Date): EntryForm {
     actionableFeedback: null,
     impact: '',
     feelings: '',
+    response: NO_RESPONSE,
   };
 }
+
+const NO_RESPONSE = { bodyText: '', tags: NO_TAGS };
 
 /** A saved entry in the form's shapes, for editing it. */
 export function editEntryForm(entry: DiaryEntry): EntryForm {
@@ -75,6 +84,7 @@ export function editEntryForm(entry: DiaryEntry): EntryForm {
     actionableFeedback: data.actionableFeedback ?? null,
     impact: data.impact ?? '',
     feelings: data.feelings ?? '',
+    response: NO_RESPONSE,
   };
 }
 
@@ -109,6 +119,9 @@ export function validateEntryForm(form: EntryForm): EntryFormErrors {
   if (form.occurredAt === '') {
     errors.occurredAt = 'Enter when it happened.';
   }
+  if (form.response.bodyText.trim() === '' && form.response.tags.tags.length > 0) {
+    errors.responseText = 'Describe what you did, or remove its tags.';
+  }
   return errors;
 }
 
@@ -127,6 +140,23 @@ export function toEntryData(form: EntryForm): EntryData {
     actionableFeedback: form.actionableFeedback ?? undefined,
     impact: form.impact,
     feelings: form.feelings,
+  });
+}
+
+/**
+ * "My response" as the entry's first response, or null when it's empty. It
+ * takes the entry's "when": logged with the incident, it most likely
+ * happened then, and it can be edited later.
+ */
+export function firstResponseData(form: EntryForm): ResponseData | null {
+  const { bodyText, tags } = form.response;
+  if (bodyText.trim() === '' && tags.tags.length === 0) {
+    return null;
+  }
+  return serializeResponse({
+    occurredAt: localIsoString(new Date(form.occurredAt)),
+    tags: tags.tags,
+    tagGroups: tags.tagGroups,
   });
 }
 

@@ -1,8 +1,8 @@
-import type { EntryField } from '../diary/entry-fields';
+import type { DisplayField } from '../diary/entry-fields';
 import styles from './EntryFieldList.module.css';
 
-/** An entry's fields as a description list: each label, then each of its values. */
-export function EntryFieldList({ fields }: { fields: EntryField[] }) {
+/** An entry's or response's fields as a description list: each label, then each of its values. */
+export function EntryFieldList({ fields }: { fields: DisplayField[] }) {
   return (
     <dl className={styles.list}>
       {fields.map((field) => (

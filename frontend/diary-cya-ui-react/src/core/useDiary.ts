@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { deletePost } from '../api/posts';
 import { createPerson } from '../api/resources';
+import { responsesByEntry } from '../diary/responses';
 import type { Person } from '../diary/timeline';
 import { EMPTY_DIARY, loadDiary } from './diary';
 import { messageOf } from './http';
@@ -32,6 +33,8 @@ export function useDiary() {
     [diary.people],
   );
 
+  const responsesOf = useMemo(() => responsesByEntry(diary.responses), [diary.responses]);
+
   async function addPerson(displayName: string, contextId: number): Promise<Person> {
     const person = await createPerson(displayName, contextId);
     setDiary((d) => ({ ...d, people: [...d.people, person] }));
@@ -43,5 +46,5 @@ export function useDiary() {
     setDiary((d) => ({ ...d, entries: d.entries.filter((e) => e.id !== id) }));
   }
 
-  return { ...diary, peopleById, loading, loadError, addPerson, deleteEntry };
+  return { ...diary, peopleById, responsesOf, loading, loadError, addPerson, deleteEntry };
 }

@@ -19,11 +19,15 @@ export type EntryFieldKey =
   | 'impact'
   | 'feelings';
 
-/** `values` is empty when the field isn't set. */
-export interface EntryField {
-  key: EntryFieldKey;
+/** A field as display text. `values` is empty when the field isn't set. */
+export interface DisplayField {
+  key: string;
   label: string;
   values: string[];
+}
+
+export interface EntryField extends DisplayField {
+  key: EntryFieldKey;
 }
 
 /** What a version of an entry holds: the post's text and its data. */
