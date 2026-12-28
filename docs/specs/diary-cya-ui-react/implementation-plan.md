@@ -1,6 +1,6 @@
 # CYA Diary (React) — Implementation Plan
 
-**Spec:** [spec.md](spec.md)  ·  **Date:** 2026-11-24  ·  **Status:** Draft, for Phase 1 of the spec only. Since 2026-12-08 this is the main diary UI and is finished first ([Q21](spec.md#q21)). Phases 1–2 and the domain seed are already done by the Angular diary, so work starts with [Phase 3](#phase-3-domain-scaffold-and-login)'s UI part. Paused after Phase 4 (2026-12-16) for the [look and feel and Playwright plan](../diary-cya-ui-react-look-and-feel/plan.md), done 2026-12-22. Phase 5 implemented 2026-12-22; Phase 6 is next.
+**Spec:** [spec.md](spec.md)  ·  **Date:** 2026-11-24  ·  **Status:** Draft, for Phase 1 of the spec only. Since 2026-12-08 this is the main diary UI and is finished first ([Q21](spec.md#q21)). Phases 1–2 and the domain seed are already done by the Angular diary, so work starts with [Phase 3](#phase-3-domain-scaffold-and-login)'s UI part. Paused after Phase 4 (2026-12-16) for the [look and feel and Playwright plan](../diary-cya-ui-react-look-and-feel/plan.md), done 2026-12-22. Phase 5 implemented 2026-12-22, Phase 6 2026-12-24 (merged in PR #46). Phase 7 implemented 2026-12-24 and in review ([status and next steps](#phase-7-status-and-next-steps)); Phase 8 comes after it.
 
 This plan splits the spec's Phase 1 tasks
 ([T1–T17](spec.md#6-implementation-tasks)) into eight phases. Each phase
@@ -49,7 +49,7 @@ service and quality-gate component `diary-ui-react`, port variable
 | [4. Log entries and the timeline](#phase-4-log-entries-and-the-timeline) | Log, list, filter and delete entries | Parts of [T11–T14, T17](spec.md#6-implementation-tasks) | No | — | **Starts** (append-only) | Implemented, manual checks pending |
 | [5. Editing and history](#phase-5-editing-and-history) | Editable `data`, revisions, entry detail | [T3](spec.md#6-implementation-tasks), parts of [T6, T11, T14, T15](spec.md#6-implementation-tasks) | Yes | `V20` | Edits leave history | Implemented; manual checks automated in Playwright |
 | [6. Responses and tags](#phase-6-responses-and-tags) | Responses, tag groups, status, outcomes, lessons | [T12](spec.md#6-implementation-tasks), parts of [T11, T13–T15](spec.md#6-implementation-tasks) | No | — | Full entry model, responses tracked | Implemented; manual checks automated in Playwright |
-| [7. Screenshots](#phase-7-screenshots) | Attachments in the API and the UI | [T4, T5](spec.md#6-implementation-tasks), parts of [T6, T11, T13–T15](spec.md#6-implementation-tasks) | Yes | `V21` | Evidence | Implemented; manual checks 1–3 automated in Playwright, check 4 pending |
+| [7. Screenshots](#phase-7-screenshots) | Attachments in the API and the UI | [T4, T5](spec.md#6-implementation-tasks), parts of [T6, T11, T13–T15](spec.md#6-implementation-tasks) | Yes | `V21` | Evidence | Implemented, in review; checks 1–3 automated in Playwright, check 4 pending ([next steps](#phase-7-status-and-next-steps)) |
 | [8. People and rename](#phase-8-people-and-rename) | People pages with counts and lessons, renaming a person | [T2](spec.md#6-implementation-tasks), parts of [T11, T15, T17](spec.md#6-implementation-tasks) | Yes | — | Phase 1 complete | **Next** |
 
 [Task coverage](#task-coverage) shows where each part of every spec task
@@ -656,6 +656,64 @@ Choices the spec left open, made while building this phase:
 - **Evidence:** the timeline's count and its "With screenshots" filter
   count the entry's screenshots and its responses' together.
 - **Order:** screenshots list oldest first, like responses.
+
+#### Phase 7 status and next steps
+
+**Status (2026-12-26):** built and tested on branch
+`react-diary-phase-7-screenshots`, in
+[PR #47](https://github.com/jmejorada1/my-fun-projects/pull/47). Every
+CI check passes (coverage gate, Playwright, hook tests, security scan).
+Not merged. The real stack still runs the Phase 6 API, so its database
+has no `post_attachment` table yet. Check 4 hasn't been done.
+
+**Next steps**, in order, from the repo root:
+
+1. Merge PR #47.
+2. Deploy to the real stack, on `main`: back up, then rebuild the posts
+   API (Flyway applies `V21`) and the diary. The diary should load with
+   every entry as before.
+
+   ```bash
+   ./scripts/db-backup.sh
+   ./scripts/docker-reload.sh backend
+   ./scripts/docker-reload.sh diary-react
+   ```
+
+3. Check 4, the backup round trip. First make sure the diary has at
+   least one screenshot and one edited entry or response, so there are
+   hashes and revisions to compare. Then take a snapshot of every post's
+   revision and recorded time, every revision, and every attachment's
+   hash and size, in every domain, since a restore replaces them all:
+
+   ```bash
+   snapshot() {
+     docker compose exec -T postgres psql -U postgres -d posts-db -XtA -c "
+       SELECT 'post', id, revision, created_at FROM posts.post
+       UNION ALL SELECT 'revision', post_id, revision_number, created_at FROM posts.post_revision
+       UNION ALL SELECT 'attachment ' || sha256, post_id, size_bytes, created_at FROM posts.post_attachment
+       ORDER BY 1, 2, 3"
+   }
+   snapshot > ~/before.txt
+   ./scripts/db-backup.sh                 # note the file it writes
+   ./scripts/docker-shutdown.sh --all     # the wipe; it backs up first too
+   ./scripts/docker-run.sh
+   ./scripts/db-restore.sh <that file>
+   snapshot > ~/after.txt
+   diff ~/before.txt ~/after.txt          # prints nothing when they match
+   ```
+
+   Keep the snapshots outside the repo: it's public, and they describe
+   real data. Then open an entry with a screenshot: the image shows,
+   with the same hash. Mark check 4 done in the
+   [overview](#phase-overview), and delete the snapshots.
+4. Start [Phase 8](#phase-8-people-and-rename).
+
+**Optional follow-up:** the axe screen checks can flag contrast on a
+dark screen when they run while buttons are still fading from the light
+colors (a 120 ms transition). It happened once, on "entry detail, with
+history" at desktop width. Waiting for transitions to end before axe
+runs, or turning them off for reduced motion and emulating that in the
+tests, would stop it.
 
 ---
 
