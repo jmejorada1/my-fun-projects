@@ -1,8 +1,10 @@
-# Shared helpers for db-backup.sh, db-restore.sh and the wipe guard in
-# docker-shutdown.sh and docker-hard-clean.sh. Source it, don't run it.
+# Shared helpers for db-backup.sh, db-restore.sh, db-verify-backup.sh and
+# the wipe guard in docker-shutdown.sh and docker-hard-clean.sh. Source it,
+# don't run it.
 # Expects the caller to have cd'd to the repo root.
 
 DB_NAME=posts-db
+RESTORE_DB="$DB_NAME-restoring"
 DB_USER=postgres
 DIARY_DOMAIN=diary/cya
 KEEP_BACKUPS=10

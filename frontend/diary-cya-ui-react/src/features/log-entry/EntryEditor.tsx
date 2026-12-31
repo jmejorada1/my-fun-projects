@@ -14,6 +14,7 @@ import {
 import type { DiaryResponse } from '../../diary/responses';
 import type { Person } from '../../diary/timeline';
 import { PersonPicker } from '../../shared/PersonPicker';
+import { ScreenshotPicker } from '../../shared/ScreenshotPicker';
 import { TagPicker } from '../../shared/TagPicker';
 import { Button } from '../../shared/ui/Button';
 import { Chip } from '../../shared/ui/Chip';
@@ -57,9 +58,14 @@ interface EntryEditorProps {
    * Lessons panel.
    */
   editing?: boolean;
+  /** Screenshots the entry already has, when editing: they count toward the limit. */
+  attachedCount?: number;
   submitLabel: string;
-  /** Saves the valid form. A rejection shows its message and keeps the form. */
-  onSave: (form: EntryForm) => Promise<void>;
+  /**
+   * Saves the valid form, then attaches the picked screenshots. A rejection
+   * shows its message and keeps the form.
+   */
+  onSave: (form: EntryForm, screenshots: readonly File[]) => Promise<void>;
   /** Shown before the submit button, e.g. a Cancel link. */
   secondaryAction?: ReactNode;
 }
@@ -69,11 +75,13 @@ export function EntryEditor({
   diary,
   initial,
   editing = false,
+  attachedCount = 0,
   submitLabel,
   onSave,
   secondaryAction,
 }: EntryEditorProps) {
   const [form, setForm] = useState(initial);
+  const [screenshots, setScreenshots] = useState<readonly File[]>([]);
   const [showFieldErrors, setShowFieldErrors] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -103,7 +111,7 @@ export function EntryEditor({
     setSaving(true);
     setErrorMessage(null);
     try {
-      await onSave(form);
+      await onSave(form, screenshots);
     } catch (err) {
       setErrorMessage(saveErrorMessage(err));
       setSaving(false);
@@ -179,6 +187,15 @@ export function EntryEditor({
           responsesOf={diary.responsesOf}
         />
       )}
+
+      <fieldset className={styles.section}>
+        <legend className={styles.sectionTitle}>Screenshots</legend>
+        <ScreenshotPicker
+          value={screenshots}
+          onChange={setScreenshots}
+          attachedCount={attachedCount}
+        />
+      </fieldset>
 
       <details className={styles.section} open={(editing && hasMoreDetails(initial)) || undefined}>
         <summary className={styles.sectionTitle}>More details</summary>

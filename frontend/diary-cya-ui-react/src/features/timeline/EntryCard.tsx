@@ -27,11 +27,20 @@ interface EntryCardProps {
   people: ReadonlyMap<number, Person>;
   /** The entry's responses, oldest first. */
   responses: readonly DiaryResponse[];
+  /** Screenshots on the entry and its responses. */
+  evidence: number;
   deleting: boolean;
   onDelete: (entry: DiaryEntry) => void;
 }
 
-export function EntryCard({ entry, people, responses, deleting, onDelete }: EntryCardProps) {
+export function EntryCard({
+  entry,
+  people,
+  responses,
+  evidence,
+  deleting,
+  onDelete,
+}: EntryCardProps) {
   const { data } = entry;
   const name = (id: number) => people.get(id)?.displayName ?? `Unknown person #${id}`;
   const person = people.get(entry.personId);
@@ -61,6 +70,11 @@ export function EntryCard({ entry, people, responses, deleting, onDelete }: Entr
           {status !== 'open' && (
             <span className={`${styles.badge} ${styles.status}`}>
               {ENTRY_STATUSES[status].toLowerCase()}
+            </span>
+          )}
+          {evidence > 0 && (
+            <span className={styles.badge}>
+              {evidence} {evidence === 1 ? 'screenshot' : 'screenshots'}
             </span>
           )}
           {entry.revision > 1 && (

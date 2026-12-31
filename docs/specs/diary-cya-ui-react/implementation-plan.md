@@ -1,6 +1,6 @@
 # CYA Diary (React) — Implementation Plan
 
-**Spec:** [spec.md](spec.md)  ·  **Date:** 2026-11-24  ·  **Status:** Draft, for Phase 1 of the spec only. Since 2026-12-08 this is the main diary UI and is finished first ([Q21](spec.md#q21)). Phases 1–2 and the domain seed are already done by the Angular diary, so work starts with [Phase 3](#phase-3-domain-scaffold-and-login)'s UI part. Paused after Phase 4 (2026-12-16) for the [look and feel and Playwright plan](../diary-cya-ui-react-look-and-feel/plan.md), done 2026-12-22. Phase 5 implemented 2026-12-22; Phase 6 is next.
+**Spec:** [spec.md](spec.md)  ·  **Date:** 2026-11-24  ·  **Status:** Draft, for Phase 1 of the spec only. Since 2026-12-08 this is the main diary UI and is finished first ([Q21](spec.md#q21)). Phases 1–2 and the domain seed are already done by the Angular diary, so work starts with [Phase 3](#phase-3-domain-scaffold-and-login)'s UI part. Paused after Phase 4 (2026-12-16) for the [look and feel and Playwright plan](../diary-cya-ui-react-look-and-feel/plan.md), done 2026-12-22. Phase 5 implemented 2026-12-22, Phase 6 2026-12-24 (merged in PR #46). Phase 7 implemented 2026-12-24 and in review ([status and next steps](#phase-7-status-and-next-steps)); Phase 8 comes after it.
 
 This plan splits the spec's Phase 1 tasks
 ([T1–T17](spec.md#6-implementation-tasks)) into eight phases. Each phase
@@ -49,8 +49,8 @@ service and quality-gate component `diary-ui-react`, port variable
 | [4. Log entries and the timeline](#phase-4-log-entries-and-the-timeline) | Log, list, filter and delete entries | Parts of [T11–T14, T17](spec.md#6-implementation-tasks) | No | — | **Starts** (append-only) | Implemented, manual checks pending |
 | [5. Editing and history](#phase-5-editing-and-history) | Editable `data`, revisions, entry detail | [T3](spec.md#6-implementation-tasks), parts of [T6, T11, T14, T15](spec.md#6-implementation-tasks) | Yes | `V20` | Edits leave history | Implemented; manual checks automated in Playwright |
 | [6. Responses and tags](#phase-6-responses-and-tags) | Responses, tag groups, status, outcomes, lessons | [T12](spec.md#6-implementation-tasks), parts of [T11, T13–T15](spec.md#6-implementation-tasks) | No | — | Full entry model, responses tracked | Implemented; manual checks automated in Playwright |
-| [7. Screenshots](#phase-7-screenshots) | Attachments in the API and the UI | [T4, T5](spec.md#6-implementation-tasks), parts of [T6, T11, T13–T15](spec.md#6-implementation-tasks) | Yes | `V21` | Evidence | **Next** |
-| [8. People and rename](#phase-8-people-and-rename) | People pages with counts and lessons, renaming a person | [T2](spec.md#6-implementation-tasks), parts of [T11, T15, T17](spec.md#6-implementation-tasks) | Yes | — | Phase 1 complete | Not started |
+| [7. Screenshots](#phase-7-screenshots) | Attachments in the API and the UI | [T4, T5](spec.md#6-implementation-tasks), parts of [T6, T11, T13–T15](spec.md#6-implementation-tasks) | Yes | `V21` | Evidence | Implemented, in review; checks 1–3 automated in Playwright, check 4 in the e2e run; real-stack round trip pending ([next steps](#phase-7-status-and-next-steps)) |
+| [8. People and rename](#phase-8-people-and-rename) | People pages with counts and lessons, renaming a person | [T2](spec.md#6-implementation-tasks), parts of [T11, T15, T17](spec.md#6-implementation-tasks) | Yes | — | Phase 1 complete | **Next** |
 
 [Task coverage](#task-coverage) shows where each part of every spec task
 lands, so nothing falls between phases.
@@ -606,18 +606,109 @@ their SHA-256 ([R5, N3](spec.md#2-requirements-traceability),
 - UI: multipart body built; blob URLs revoked; paste adds a screenshot;
   a failed upload offers a retry and keeps the entry.
 
-**Manual checks**
+**Manual checks**, the first three each a Playwright test in
+`frontend/diary-cya-ui-react/e2e/screenshots.e2e.ts`, the fourth a
+script the e2e run calls:
 
 1. Paste a screenshot (Ctrl+Shift+Cmd+4) into a new entry and save. The
-   hash in the UI matches `shasum -a 256` of the original file.
+   hash in the UI matches `shasum -a 256` of the original file. "a
+   pasted screenshot is kept byte for byte: the hash shown is the
+   file’s" pastes a generated PNG and compares the hash shown, and the
+   downloaded copy's, with the file's.
 2. An SVG and a renamed text file are refused; an 11th file is refused.
+   Two tests: one in the UI (the picker refuses both, and a pasted 11th
+   with ten attached), one at the API (415, 415, 409), since a client
+   could skip the UI's check.
 3. Downloading a screenshot shows `nosniff` and `no-store` in dev tools.
+   "a screenshot is served with nosniff, no-store and its stored type"
+   reads the headers of the response the browser gets.
 4. Backup, wipe and restore: attachment hashes, revisions and
    recorded-at times all match (the full [T8](spec.md#6-implementation-tasks)
-   round trip).
+   round trip). `scripts/db-verify-backup.sh` does it: it takes a
+   snapshot, backs up with `db-backup.sh`, restores with `db-restore.sh`
+   and compares. After a full Playwright run, `e2e-diary-react.sh` runs
+   it on the throwaway stack's data (`COMPOSE_PROJECT_NAME` points the
+   DB scripts there), once into a scratch database and once with
+   `--wipe`, into a fresh volume. On the real stack, the default
+   (scratch database) leaves `posts-db` alone.
 
 **Done when:** a screenshot can be attached, viewed, verified by hash,
 and survives a restore.
+
+**Implementation notes (2026-12-24)**
+
+Choices the spec left open, made while building this phase:
+
+- **Upload limits:** the multipart limits in `application.yml` are a
+  12 MB ceiling, and the service enforces 10 MB once it has the body.
+  At exactly the multipart limit Tomcat can reset the connection
+  instead of answering, so a file just over 10 MB would get no 413.
+  Uploads are held in memory, not written to a temp file.
+- **Checked twice:** the UI checks the size, the count and the first
+  bytes (PNG, JPEG, WebP) before upload, so a refusal names the file
+  straight away. The API's check is the one that counts.
+- **Where screenshots are added:** in the entry form (log and edit) and
+  in "Add response" and editing a response. Not in "My response" on the
+  log page; a screenshot of my response goes on it once it's saved.
+  Paste works anywhere on the page, as long as the clipboard holds
+  files, so pasting text into a field still pastes text.
+- **Uploads come after the save,** one at a time, stopping at the first
+  failure. The entry or response stays saved, and a retry uploads only
+  the screenshots not attached yet.
+- **Remove:** each screenshot has a Remove button behind a confirm
+  dialog, which soft-deletes it (`DELETE /attachments/{id}`); the bytes
+  and hash stay in the database. Only the uploader can remove one.
+- **Evidence:** the timeline's count and its "With screenshots" filter
+  count the entry's screenshots and its responses' together.
+- **Order:** screenshots list oldest first, like responses.
+
+#### Phase 7 status and next steps
+
+**Status (2026-12-26):** built and tested on branch
+`react-diary-phase-7-screenshots`, in
+[PR #47](https://github.com/jmejorada1/my-fun-projects/pull/47). Every
+CI check passes (coverage gate, Playwright, hook tests, security scan).
+Not merged. The real stack still runs the Phase 6 API, so its database
+has no `post_attachment` table yet. Check 4 is now automated in the e2e
+run (added after the CI run above), but hasn't run on the real stack.
+
+**Next steps**, in order, from the repo root:
+
+1. Merge PR #47.
+2. Deploy to the real stack, on `main`: back up, then rebuild the posts
+   API (Flyway applies `V21`) and the diary. The diary should load with
+   every entry as before.
+
+   ```bash
+   ./scripts/db-backup.sh
+   ./scripts/docker-reload.sh backend
+   ./scripts/docker-reload.sh diary-react
+   ```
+
+3. Check 4 on the real stack. It needs at least one screenshot and one
+   edited entry or response, and refuses to run without them, so add
+   those first if the diary has none. Then:
+
+   ```bash
+   ./scripts/db-verify-backup.sh
+   ```
+
+   It backs up, restores the dump into a scratch database, compares
+   every post's revision and recorded time, every revision, and every
+   screenshot's hash and size, in every domain, then drops the scratch
+   database. `posts-db` isn't touched, and the snapshots go in a temp
+   folder it deletes. Then open an entry with a screenshot: the image
+   shows, with the same hash. Mark check 4 done in the
+   [overview](#phase-overview). (`--wipe` restores into a fresh volume
+   instead; the e2e run already does that on throwaway data.)
+4. Start [Phase 8](#phase-8-people-and-rename).
+
+**Optional follow-up:** the axe screen checks can flag contrast on a
+dark screen when they run while buttons are still fading from the light
+colors (a 120 ms transition). It happened once, on "entry detail, with
+history" at desktop width. Waiting for transitions to end before axe
+runs, or turning them off for reduced motion and emulating that in the
+tests, would stop it.
 
 ---
 

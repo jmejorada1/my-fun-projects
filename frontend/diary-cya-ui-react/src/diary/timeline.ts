@@ -1,6 +1,7 @@
 /** Timeline logic (spec §4.7): plain functions over loaded entries, no framework. */
 import { type Category, type EntryData, type Outcome, localDate } from './diary-schema';
 import { type DiaryResponse, type EntryStatus, NO_RESPONSES, entryStatus } from './responses';
+import { type Attachment, evidenceCount } from './screenshots';
 
 /** A context a person belongs to: one of the diary domain's resource categories. */
 export interface Context {
@@ -39,6 +40,8 @@ export interface TimelineFilters {
   /** An outcome of any of the entry's responses. */
   outcome: Outcome | null;
   status: EntryStatus | null;
+  /** Only entries with a screenshot, on the entry or on one of its responses. */
+  evidence: boolean;
   /** Inclusive local dates, `YYYY-MM-DD`. */
   from: string | null;
   to: string | null;
@@ -52,6 +55,7 @@ export const NO_FILTERS: TimelineFilters = {
   tag: null,
   outcome: null,
   status: null,
+  evidence: false,
   from: null,
   to: null,
   text: '',
@@ -84,12 +88,15 @@ export function newestFirst(entries: DiaryEntry[]): DiaryEntry[] {
   );
 }
 
+const NO_ATTACHMENTS_BY_POST: ReadonlyMap<number, readonly Attachment[]> = new Map();
+
 /** Applies every set filter; they combine with AND. */
 export function filterEntries(
   entries: DiaryEntry[],
   filters: TimelineFilters,
   people: ReadonlyMap<number, Person>,
   responses: ReadonlyMap<number, readonly DiaryResponse[]>,
+  attachments: ReadonlyMap<number, readonly Attachment[]> = NO_ATTACHMENTS_BY_POST,
 ): DiaryEntry[] {
   const text = filters.text.trim().toLowerCase();
   return entries.filter((entry) => {
@@ -102,6 +109,7 @@ export function filterEntries(
       (filters.tag === null || theirs.some((r) => r.data.tags.includes(filters.tag!))) &&
       (filters.outcome === null || theirs.some((r) => r.data.outcome === filters.outcome)) &&
       (filters.status === null || entryStatus(theirs) === filters.status) &&
+      (!filters.evidence || evidenceCount(entry.id, theirs, attachments) > 0) &&
       (filters.from === null || day >= filters.from) &&
       (filters.to === null || day <= filters.to) &&
       (text === '' || searchableText(entry, theirs, people).includes(text))

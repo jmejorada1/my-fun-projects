@@ -56,6 +56,7 @@ Confirmed decisions resolving gaps in the original `requirements.txt`:
 | 11 | Every table is scoped to a **domain** lookup table. `resource_category`/`post_type`/`app_user` own a `domain_id`; `resource`/`post`/`post_flag` get a *derived* `domain_id`, enforced by composite FKs, never client-set. | Unrelated domains share the schema without mixing data. Migrations `V7`–`V13`. |
 | 12 | `post_flag.score` range is **0–5**, not 1–5. `0` is an explicit "neutral" data point, distinct from having no flag of that type. | `V15__widen_post_flag_score_range.sql`. Aggregates like `/rankings` pull toward 0 when neutral flags are included, as intended. |
 | 13 | **Edits keep history.** `PATCH /posts/{id}` takes `bodyText` and an optional `data` that replaces the whole object (`null` or absent keeps it, `{}` clears it). An edit that changes either first copies the current version into `post_revision` and adds one to `post.revision`, in the same transaction; an edit that changes nothing records nothing. `data` is capped at 32 KB as JSON on create and edit. | The CYA diary needs a tamper-evident record ([its spec §4.6](../../../docs/specs/diary-cya-ui-react/spec.md#46-editable-data-and-revision-history)). Generic: any domain gets history. `V20__create_post_revision_table.sql`. |
+| 14 | **Attachments are stored byte for byte in `post_attachment.content` (`bytea`)**, with the SHA-256 the server computes over them. The type comes from the file's magic bytes (PNG, JPEG or WebP; anything else is a 415), never from the client. At most 10 MB a file and 10 a post; only the post's author uploads, and only the uploader deletes (soft delete). Downloads send the stored type with `nosniff`, `inline` and `no-store`. Listings use a projection that never loads `content`, and skip deleted attachments and attachments of deleted posts. | Evidence for the CYA diary ([its spec §4.5](../../../docs/specs/diary-cya-ui-react/spec.md#45-attachments)): a copy can be checked against the hash, and one `pg_dump` backs it all up. Generic: any domain can attach. `V21__create_post_attachment_table.sql`. |
 
 Engineering defaults added for consistency (revisit if unwanted):
 
@@ -87,6 +88,9 @@ Engineering defaults added for consistency (revisit if unwanted):
 - **post_revision**: an earlier version of a post's `body_text` and
   `data`, kept by each edit that changed them. Domain derived from its
   post.
+- **post_attachment**: a file (a screenshot) attached to a post, kept
+  byte for byte with its SHA-256. Domain derived from its post and its
+  uploader.
 
 ## 4. Data Model
 
@@ -100,6 +104,8 @@ erDiagram
     POST ||--o{ POST : "replies (parent_post_id)"
     POST ||--o{ POST_FLAG : "carries"
     POST ||--o{ POST_REVISION : "keeps earlier versions"
+    POST ||--o{ POST_ATTACHMENT : "has attached"
+    APP_USER ||--o{ POST_ATTACHMENT : uploads
     POST_TYPE ||--o{ POST_FLAG : classifies
     DOMAIN ||--o{ RESOURCE_CATEGORY : scopes
     DOMAIN ||--o{ POST_TYPE : scopes
@@ -182,6 +188,20 @@ erDiagram
         timestamptz superseded_at "when an edit replaced it"
     }
 
+    POST_ATTACHMENT {
+        bigint id PK
+        bigint post_id FK
+        bigint domain_id FK "derived from post_id and user_id"
+        bigint user_id FK
+        varchar original_filename
+        varchar content_type "from magic bytes"
+        integer size_bytes
+        char sha256
+        bytea content
+        timestamptz created_at
+        timestamptz deleted_at
+    }
+
     POST_FLAG {
         bigint id PK
         bigint post_id FK
@@ -195,8 +215,8 @@ erDiagram
     }
 ```
 
-The derived `domain_id` on `resource`, `post`, `post_flag` and
-`post_revision` is never
+The derived `domain_id` on `resource`, `post`, `post_flag`,
+`post_revision` and `post_attachment` is never
 client-set. Composite FKs (e.g. `resource (category_id, domain_id) →
 resource_category (id, domain_id)`) keep it equal to its source row's
 domain; the SQL is with each table in [§4.3](#43-table-definitions).
@@ -378,6 +398,39 @@ ALTER TABLE post_revision
 Two edits racing on the same post both try to write the same
 `revision_number`, so the unique constraint turns the second into a 409.
 
+**post_attachment**
+
+A file attached to a post, stored exactly as uploaded (decision #14).
+Never updated, only soft-deleted.
+
+| Column | Type | Constraints |
+|---|---|---|
+| id | bigint | PK |
+| post_id | bigint | NOT NULL, FK → post.id |
+| domain_id | bigint | NOT NULL; **derived from `post_id` and `user_id`** (composite FKs below) |
+| user_id | bigint | NOT NULL, FK → app_user.id; the uploader, who is the post's author |
+| original_filename | varchar(255) | NOT NULL; without any path or control characters |
+| content_type | varchar(64) | NOT NULL; `image/png`, `image/jpeg` or `image/webp`, from the magic bytes |
+| size_bytes | integer | NOT NULL, `CHECK (size_bytes > 0 AND size_bytes = octet_length(content))` |
+| sha256 | char(64) | NOT NULL, lowercase hex, `CHECK (sha256 ~ '^[0-9a-f]{64}$')` |
+| content | bytea | NOT NULL; the bytes as uploaded |
+| created_at | timestamptz | NOT NULL DEFAULT now() |
+| deleted_at | timestamptz | soft delete |
+
+```sql
+ALTER TABLE post_attachment
+    ADD CONSTRAINT fk_post_attachment_post_same_domain
+    FOREIGN KEY (post_id, domain_id) REFERENCES post (id, domain_id);
+ALTER TABLE post_attachment
+    ADD CONSTRAINT fk_post_attachment_user_same_domain
+    FOREIGN KEY (user_id, domain_id) REFERENCES app_user (id, domain_id);
+CREATE INDEX idx_post_attachment_post_id ON post_attachment (post_id);
+CREATE INDEX idx_post_attachment_domain_user ON post_attachment (domain_id, user_id);
+```
+
+An upload locks its post's row, so two uploads racing for a post's
+tenth place can't both get it.
+
 ## 5. Business Rules Summary
 
 1. A post belongs to exactly one resource (directly, or via its thread's
@@ -389,8 +442,10 @@ Two edits racing on the same post both try to write the same
 4. A resource has exactly one category.
 5. Users can edit their own post's `body_text` and `data`; an edit that
    changes either keeps the earlier version in `post_revision`
-   (decision #13). Users soft-delete their own posts or flags. Nothing is
-   ever hard-deleted.
+   (decision #13). Users soft-delete their own posts, flags or
+   attachments. Nothing is ever hard-deleted.
+8. A post has at most 10 active attachments, each a PNG, JPEG or WebP
+   of at most 10 MB, uploaded by the post's author (decision #14).
 6. Soft-deleting a post cascades to its whole reply subtree.
 7. Every domain-scoped request carries `X-Domain`; a missing or unknown
    domain is rejected, never defaulted. No resource, post or flag can

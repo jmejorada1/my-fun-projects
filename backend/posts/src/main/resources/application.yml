@@ -11,6 +11,16 @@ spring:
     schemas: posts
     default-schema: posts
     create-schemas: true
+  servlet:
+    multipart:
+      # One screenshot per request (React diary spec §4.5); the 1 MB default rejects most Retina
+      # screenshots. AttachmentService enforces the 10 MB limit, after the body is read, so the client
+      # gets a clean 413. These are only a ceiling a little above it: when Tomcat trips one, it can
+      # close the connection mid-upload and the client sees a reset instead. Files stay in memory
+      # (threshold above the ceiling), so no screenshot is written to a temp file.
+      max-file-size: 12MB
+      max-request-size: 12MB
+      file-size-threshold: 13MB
   jpa:
     properties:
       hibernate:

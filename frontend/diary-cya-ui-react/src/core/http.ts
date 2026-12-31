@@ -31,13 +31,25 @@ export interface ApiRequestOptions {
   method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
   /** Sent as JSON. */
   body?: unknown;
+  /** Sent as multipart/form-data; fetch sets its Content-Type, with the boundary. */
+  form?: FormData;
 }
 
 /**
- * The only way the app calls the posts API. Adds `X-Domain`, and `X-User-Id`
- * once someone is logged in.
+ * The only way the app calls the posts API, with `apiBlob`. Adds `X-Domain`,
+ * and `X-User-Id` once someone is logged in.
  */
 export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
+  const response = await request(path, options);
+  return (response.status === 204 ? undefined : await response.json()) as T;
+}
+
+/** A response's bytes, such as a screenshot's, with the same headers and errors as `apiRequest`. */
+export async function apiBlob(path: string): Promise<Blob> {
+  return (await request(path, {})).blob();
+}
+
+async function request(path: string, options: ApiRequestOptions): Promise<Response> {
   const headers: Record<string, string> = { 'X-Domain': DIARY_DOMAIN };
   const user = getCurrentUser();
   if (user) {
@@ -47,13 +59,15 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   if (options.body !== undefined) {
     headers['Content-Type'] = 'application/json';
     init.body = JSON.stringify(options.body);
+  } else if (options.form) {
+    init.body = options.form;
   }
 
   const response = await send(`${getApiBaseUrl()}${path}`, init);
   if (!response.ok) {
     throw await toAppHttpError(response);
   }
-  return (response.status === 204 ? undefined : await response.json()) as T;
+  return response;
 }
 
 async function send(url: string, init: RequestInit): Promise<Response> {

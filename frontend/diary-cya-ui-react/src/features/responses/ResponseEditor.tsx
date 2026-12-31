@@ -9,6 +9,7 @@ import {
   type ResponseStatus,
 } from '../../diary/diary-schema';
 import { type DiaryResponse, namesWhoItWentTo } from '../../diary/responses';
+import { ScreenshotPicker } from '../../shared/ScreenshotPicker';
 import { TagPicker } from '../../shared/TagPicker';
 import { Button } from '../../shared/ui/Button';
 import { Field } from '../../shared/ui/Field';
@@ -26,9 +27,14 @@ interface ResponseEditorProps {
   initial: ResponseForm;
   /** Every loaded response, for the tag picker's suggestions. */
   responses: readonly DiaryResponse[];
+  /** Screenshots the response already has, when editing: they count toward the limit. */
+  attachedCount?: number;
   submitLabel: string;
-  /** Saves the valid form. A rejection shows its message and keeps the form. */
-  onSave: (form: ResponseForm) => Promise<void>;
+  /**
+   * Saves the valid form, then attaches the picked screenshots. A rejection
+   * shows its message and keeps the form.
+   */
+  onSave: (form: ResponseForm, screenshots: readonly File[]) => Promise<void>;
   secondaryAction?: ReactNode;
 }
 
@@ -36,11 +42,13 @@ interface ResponseEditorProps {
 export function ResponseEditor({
   initial,
   responses,
+  attachedCount = 0,
   submitLabel,
   onSave,
   secondaryAction,
 }: ResponseEditorProps) {
   const [form, setForm] = useState(initial);
+  const [screenshots, setScreenshots] = useState<readonly File[]>([]);
   const [showFieldErrors, setShowFieldErrors] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -59,7 +67,7 @@ export function ResponseEditor({
     setSaving(true);
     setErrorMessage(null);
     try {
-      await onSave(form);
+      await onSave(form, screenshots);
     } catch (err) {
       setErrorMessage(
         err instanceof DiaryDataError
@@ -129,6 +137,15 @@ export function ResponseEditor({
             )}
           </Field>
         )}
+      </fieldset>
+
+      <fieldset className={styles.section}>
+        <legend className={styles.sectionTitle}>Screenshots</legend>
+        <ScreenshotPicker
+          value={screenshots}
+          onChange={setScreenshots}
+          attachedCount={attachedCount}
+        />
       </fieldset>
 
       <fieldset className={styles.section}>

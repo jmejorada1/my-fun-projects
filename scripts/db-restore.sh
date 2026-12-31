@@ -4,10 +4,12 @@
 # swapped in only if that works, so a bad dump leaves the current data
 # alone. posts is stopped for the swap and started again afterwards.
 # Postgres must be running. Asks for confirmation unless -y.
+# --scratch-only stops after the scratch restore, for db-verify-backup.sh.
 #
 # Usage:
 #   ./scripts/db-restore.sh <file>        # prompts for confirmation
 #   ./scripts/db-restore.sh <file> -y     # skip the prompt
+#   ./scripts/db-restore.sh <file> --scratch-only   # restore into posts-db-restoring only
 
 if [ -n "${ZSH_VERSION:-}" ] || { [ -n "${BASH_VERSION:-}" ] && [ "${BASH_SOURCE[0]}" != "${0}" ]; }; then
   echo "Run this directly — ./scripts/db-restore.sh — don't source it with '.' or 'source'." >&2
@@ -20,20 +22,21 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 source "$SCRIPT_DIR/lib-db.sh"
 
-SCRATCH_DB="$DB_NAME-restoring"
-
 usage() {
-  echo "Usage: $(basename "$0") <file> [-y|--yes]"
+  echo "Usage: $(basename "$0") <file> [-y|--yes] [--scratch-only]"
   echo "  Replaces the whole posts-db database with <file>, a dump from db-backup.sh."
-  echo "  -y, --yes  Skip the confirmation prompt."
+  echo "  -y, --yes       Skip the confirmation prompt."
+  echo "  --scratch-only  Restore into $RESTORE_DB and stop there; $DB_NAME isn't touched."
 }
 
 FILE=""
 SKIP_CONFIRM=false
+SCRATCH_ONLY=false
 for arg in "$@"; do
   case "$arg" in
     -h|--help) usage; exit 0 ;;
     -y|--yes) SKIP_CONFIRM=true ;;
+    --scratch-only) SCRATCH_ONLY=true ;;
     -*) usage >&2; exit 1 ;;
     *)
       [ -z "$FILE" ] || { usage >&2; exit 1; }
@@ -56,7 +59,7 @@ if ! docker compose exec -T postgres pg_restore --list <"$FILE" >/dev/null; then
   exit 1
 fi
 
-if [ "$SKIP_CONFIRM" = false ]; then
+if [ "$SKIP_CONFIRM" = false ] && [ "$SCRATCH_ONLY" = false ]; then
   echo "This replaces the entire $DB_NAME database, every domain, with:"
   echo "  $FILE"
   echo "Anything not in that dump is lost. Run ./scripts/db-backup.sh first if you might want it."
@@ -73,11 +76,16 @@ if [ "$SKIP_CONFIRM" = false ]; then
 fi
 
 echo "Restoring into a scratch database..."
-db_psql -d postgres -c "DROP DATABASE IF EXISTS \"$SCRATCH_DB\"" -c "CREATE DATABASE \"$SCRATCH_DB\"" || exit 1
-if ! docker compose exec -T postgres pg_restore -U "$DB_USER" -d "$SCRATCH_DB" --exit-on-error <"$FILE"; then
-  db_psql -d postgres -c "DROP DATABASE IF EXISTS \"$SCRATCH_DB\""
+db_psql -d postgres -c "DROP DATABASE IF EXISTS \"$RESTORE_DB\"" -c "CREATE DATABASE \"$RESTORE_DB\"" || exit 1
+if ! docker compose exec -T postgres pg_restore -U "$DB_USER" -d "$RESTORE_DB" --exit-on-error <"$FILE"; then
+  db_psql -d postgres -c "DROP DATABASE IF EXISTS \"$RESTORE_DB\""
   echo "Restore failed. $DB_NAME wasn't touched." >&2
   exit 1
+fi
+
+if [ "$SCRATCH_ONLY" = true ]; then
+  echo "Restored $FILE into $RESTORE_DB. $DB_NAME wasn't touched."
+  exit 0
 fi
 
 posts_was_running=false
@@ -87,7 +95,7 @@ service_running posts && posts_was_running=true
 echo "Swapping it in for $DB_NAME..."
 if ! db_psql -d postgres \
   -c "DROP DATABASE IF EXISTS \"$DB_NAME\" WITH (FORCE)" \
-  -c "ALTER DATABASE \"$SCRATCH_DB\" RENAME TO \"$DB_NAME\""; then
+  -c "ALTER DATABASE \"$RESTORE_DB\" RENAME TO \"$DB_NAME\""; then
   echo "The swap failed. Check the databases with: docker compose exec postgres psql -U $DB_USER -l" >&2
   exit 1
 fi

@@ -4,6 +4,7 @@ import { messageOf } from '../../core/http';
 import { useDiary } from '../../core/useDiary';
 import { CATEGORIES, type Category, OUTCOMES, type Outcome } from '../../diary/diary-schema';
 import { ENTRY_STATUSES, type EntryStatus, NO_RESPONSES } from '../../diary/responses';
+import { evidenceCount } from '../../diary/screenshots';
 import { usedTags } from '../../diary/tags';
 import {
   type DiaryEntry,
@@ -45,6 +46,7 @@ export function TimelinePage() {
     filters,
     diary.peopleById,
     diary.responsesOf,
+    diary.attachmentsOf,
   );
   const total = diary.entries.length;
   const filtering = FILTER_KEYS.some((key) => filters[key] !== NO_FILTERS[key]);
@@ -116,6 +118,11 @@ export function TimelinePage() {
                 entry={entry}
                 people={diary.peopleById}
                 responses={diary.responsesOf.get(entry.id) ?? NO_RESPONSES}
+                evidence={evidenceCount(
+                  entry.id,
+                  diary.responsesOf.get(entry.id) ?? NO_RESPONSES,
+                  diary.attachmentsOf,
+                )}
                 deleting={deletingId === entry.id}
                 onDelete={askToDelete}
               />
@@ -224,6 +231,14 @@ export function TimelinePage() {
                 {label}
               </option>
             ))}
+          </select>
+          <select
+            aria-label="Screenshots"
+            value={filters.evidence ? 'with' : ''}
+            onChange={(e) => setFilter('evidence', e.target.value === 'with')}
+          >
+            <option value="">With or without screenshots</option>
+            <option value="with">With screenshots</option>
           </select>
           <label className={styles.date}>
             From

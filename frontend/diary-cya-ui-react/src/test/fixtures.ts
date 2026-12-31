@@ -1,6 +1,7 @@
 import type { DiaryUser } from '../core/session';
 import type { EntryData, ResponseData } from '../diary/diary-schema';
 import type { DiaryResponse } from '../diary/responses';
+import type { Attachment } from '../diary/screenshots';
 import type { Context, DiaryEntry, Person } from '../diary/timeline';
 import { jsonResponse } from './fetch';
 
@@ -117,11 +118,38 @@ export function postJson(entry: DiaryEntry) {
   };
 }
 
-/** The three responses a diary page loads, in request order: people, contexts, posts. */
+/** The four responses a diary page loads, in request order: people, contexts, posts, screenshots. */
 export function diaryResponses({
   people = [ALEX, SAM, MOM],
   contexts = [WORK, FAMILY],
   posts = [] as unknown[],
+  attachments = [] as Attachment[],
 } = {}): Response[] {
-  return [pageResponse(people.map(resourceJson)), jsonResponse(contexts), pageResponse(posts)];
+  return [
+    pageResponse(people.map(resourceJson)),
+    jsonResponse(contexts),
+    pageResponse(posts),
+    pageResponse(attachments),
+  ];
+}
+
+/** A screenshot's metadata, as the API returns it. */
+export function attachment(overrides: Partial<Attachment> = {}): Attachment {
+  return {
+    id: 900,
+    postId: 1,
+    originalFilename: 'Screenshot 2026-11-20 at 2.31.07 PM.png',
+    contentType: 'image/png',
+    sizeBytes: 482_113,
+    sha256: 'a3f1c2'.padEnd(64, '0'),
+    createdAt: '2026-11-20T19:40:00Z',
+    ...overrides,
+  };
+}
+
+/** A PNG's signature and a little more: enough for the picker's type check. */
+export function pngFile(name = 'shot.png', size = 64): File {
+  const bytes = new Uint8Array(size);
+  bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  return new File([bytes], name, { type: 'image/png' });
 }

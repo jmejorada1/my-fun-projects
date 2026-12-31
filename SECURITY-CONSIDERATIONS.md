@@ -11,7 +11,8 @@ not a network-facing service.
 - [1. Injection Review (SQL / Script)](#1-injection-review-sql--script)
 - [2. Fixed This Review](#2-fixed-this-review)
 - [3. Hardening TODO](#3-hardening-todo)
-- [4. Related Docs](#4-related-docs)
+- [4. Upload Review (attachments)](#4-upload-review-attachments)
+- [5. Related Docs](#5-related-docs)
 
 ## 1. Injection Review (SQL / Script)
 
@@ -86,7 +87,24 @@ Roughly in priority order:
     this exposure back. `scripts/docker-precheck.sh` warns when any port
     isn't on loopback.
 
-## 4. Related Docs
+## 4. Upload Review (attachments)
+
+Added with the CYA diary's screenshots
+([diary spec §4.5](docs/specs/diary-cya-ui-react/spec.md#45-attachments),
+[`design-spec.md`](backend/posts/docs/design-spec.md#2-decision-log)
+decision #14), reviewed 2026-12-24.
+
+| Risk | How it's handled |
+|---|---|
+| A script or HTML file served as an image (stored XSS) | The type comes from magic bytes: only PNG, JPEG and WebP are accepted, so SVG (which can carry script) and HTML are 415s. Downloads send the stored, sniffed type with `X-Content-Type-Options: nosniff`, so the browser can't reinterpret them. |
+| A spoofed name or type | The client's `Content-Type` is ignored. The file name loses any path and control characters, and goes out through Spring's `ContentDisposition`, which quotes and encodes it, so it can't inject a header. |
+| Tampered or swapped evidence | The bytes are stored as uploaded, never re-encoded, with a SHA-256 computed by the server, and the table checks that the size matches the bytes. Rows are never updated; a delete only sets `deleted_at`. |
+| Storage or memory exhaustion | 10 MB a file, enforced by the service after the body is read; a 12 MB multipart ceiling above it. 10 attachments a post, under a row lock so racing uploads can't exceed it. Uploads stay in memory, so no private screenshot is written to a temp file. |
+| Screenshots left in the browser cache | Downloads send `Cache-Control: no-store`. The diary shows them through blob URLs it revokes on unmount. |
+| Someone else's post | Only the post's author can upload, and only the uploader can delete, but both check the client-supplied `X-User-Id`, so this isn't real enforcement until real auth lands ([§3](#3-hardening-todo) item 1). Reads (`GET /attachments/{id}/content`, the listings) check only the domain, like every other read. |
+| LAN exposure | Anyone who can reach the API can read every screenshot by id, since there's no auth. Ports bind to `127.0.0.1` by default ([§3](#3-hardening-todo) item 11). Setting `BIND_ADDRESS=0.0.0.0` would put the diary's evidence on the network. Don't, while it holds real data. |
+
+## 5. Related Docs
 
 | Doc | Relevant to |
 |---|---|

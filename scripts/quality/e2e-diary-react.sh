@@ -2,7 +2,9 @@
 # Playwright tests for the React diary, against a throwaway stack: its own
 # Compose project (my-fun-projects-e2e), database volume and ports, so the
 # tests never touch the real diary's data. The stack is built fresh, and its
-# volume deleted afterwards.
+# volume deleted afterwards. After a full run (no Playwright args), it
+# also runs db-verify-backup.sh both ways on the data the tests left: the
+# Phase 7 check 4 backup round trip.
 #
 # Usage:
 #   ./scripts/quality/e2e-diary-react.sh                   # whole suite
@@ -41,7 +43,7 @@ PLAYWRIGHT_ARGS=()
 for arg in "$@"; do
   case "$arg" in
     --keep) KEEP=1 ;;
-    -h|--help) sed -n '2,17p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
     *) PLAYWRIGHT_ARGS+=("$arg") ;;
   esac
 done
@@ -79,6 +81,22 @@ wait_for_api() {
   return 1
 }
 
+backup_round_trip() {
+  local dir status
+  # --wipe deletes the volume it finds, so it must find this project's.
+  if [ "$(COMPOSE_PROJECT_NAME="$PROJECT" docker compose ps -q postgres)" != "$(e2e_compose ps -q postgres)" ]; then
+    echo "COMPOSE_PROJECT_NAME doesn't select $PROJECT's postgres. Round trip skipped." >&2
+    return 1
+  fi
+  dir="$(mktemp -d)" || return 1
+  echo "Backup round trip, into a scratch database and then into a fresh volume..."
+  COMPOSE_PROJECT_NAME="$PROJECT" BACKUP_DIR="$dir" ./scripts/db-verify-backup.sh &&
+    COMPOSE_PROJECT_NAME="$PROJECT" BACKUP_DIR="$dir" ./scripts/db-verify-backup.sh --wipe -y
+  status=$?
+  rm -rf "$dir"
+  return "$status"
+}
+
 # A run left up with --keep would otherwise carry its data into this one.
 e2e_compose down -v --remove-orphans >/dev/null 2>&1
 trap cleanup EXIT
@@ -88,4 +106,7 @@ e2e_compose up --build --detach "${SERVICES[@]}" || exit 1
 wait_for_api || exit 1
 
 cd "$APP_DIR"
-npx playwright test ${PLAYWRIGHT_ARGS[@]+"${PLAYWRIGHT_ARGS[@]}"}
+npx playwright test ${PLAYWRIGHT_ARGS[@]+"${PLAYWRIGHT_ARGS[@]}"} || exit
+[ "${#PLAYWRIGHT_ARGS[@]}" -eq 0 ] || exit 0
+cd "$ROOT_DIR"
+backup_round_trip

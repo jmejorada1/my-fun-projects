@@ -1,12 +1,14 @@
 package com.jp.projects.posts.repository;
 
 import com.jp.projects.posts.entity.Post;
+import jakarta.persistence.LockModeType;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -14,6 +16,11 @@ import org.springframework.data.repository.query.Param;
 public interface PostRepository extends JpaRepository<Post, Long> {
 
     Optional<Post> findByIdAndDomainIdAndDeletedAtIsNull(Long id, Long domainId);
+
+    /** Locks the row until the transaction ends, so per-post limits hold under concurrent requests. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT p FROM Post p WHERE p.id = :id AND p.domainId = :domainId AND p.deletedAt IS NULL")
+    Optional<Post> findActiveForUpdate(@Param("id") Long id, @Param("domainId") Long domainId);
 
     Page<Post> findByDomainIdAndResourceIdAndParentPostIdIsNullAndDeletedAtIsNull(
             Long domainId, Long resourceId, Pageable pageable);

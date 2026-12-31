@@ -181,6 +181,11 @@ entities.
 | GET | `/users/{userId}/posts` | Paginated posts (top-level + replies) by that user, newest first |
 | PATCH | `/posts/{postId}` | Edit a post's `bodyText` and, optionally, its whole `data`; a change keeps the earlier version ([`design-spec.md`](./design-spec.md) decision #13) |
 | GET | `/posts/{postId}/revisions` | A post's earlier versions, newest first |
+| POST | `/posts/{postId}/attachments` | Attach a file (`multipart/form-data`, part `file`; `X-User-Id` must be the post's author). PNG, JPEG or WebP by magic bytes, at most 10 MB and 10 a post ([`design-spec.md`](./design-spec.md) decision #14) |
+| GET | `/posts/{postId}/attachments` | A post's attachments, metadata only, oldest first |
+| GET | `/users/{userId}/attachments` | Paginated metadata of a user's attachments |
+| GET | `/attachments/{attachmentId}/content` | The stored bytes, with the stored type, `nosniff`, `inline` and `no-store` |
+| DELETE | `/attachments/{attachmentId}` | Soft-delete an attachment (`X-User-Id` must be its uploader) |
 | DELETE | `/posts/{postId}` | Soft-delete a post and its reply subtree |
 | POST | `/posts/{postId}/flags` | Add or update a flag (upsert by type) |
 | GET | `/posts/{postId}/flags` | List active flags on a post |
@@ -208,21 +213,24 @@ com.jp.projects.posts
 ├── PostsApplication
 ├── config/          — SecurityConfig, OpenApiConfig, JpaAuditingConfig
 ├── entity/          — Domain, AppUser, ResourceCategory, Resource,
-│                       PostType, Post, PostFlag, PostRevision
+│                       PostType, Post, PostFlag, PostRevision,
+│                       PostAttachment
 ├── repository/      — one Spring Data JPA repository per entity,
 │                       every domain-owning lookup domain-scoped
 ├── service/         — DomainService, ResourceService,
 │                       ResourceCategoryService, PostTypeService,
 │                       PostService, PostFlagService, RankingService,
-│                       AppUserService (dev-only)
+│                       AttachmentService, AppUserService (dev-only)
 ├── web/             — one @RestController per aggregate
 ├── dto/             — request/response records, grouped by aggregate
-│   ├── domain/ · post/ · postflag/ · posttype/
+│   ├── attachment/ · domain/ · post/ · postflag/ · posttype/
 │   ├── resource/ · category/ · ranking/ · user/
 ├── mapper/          — MapStruct entity → response DTO mappers
 ├── validation/      — custom Bean Validation constraints (@PostDataSize)
-└── exception/       — EntityNotFoundException,
-                        ForbiddenOperationException,
+└── exception/       — NotFoundException, ForbiddenOperationException,
+                        InvalidRequestException, ConflictException,
+                        FileTooLargeException,
+                        UnsupportedFileTypeException,
                         GlobalExceptionHandler
 ```
 
@@ -298,7 +306,7 @@ erDiagram
     }
 ```
 
-Schema history is 20 Flyway migrations in
+Schema history is 21 Flyway migrations in
 `src/main/resources/db/migration`:
 
 | Migrations | Change |
@@ -311,6 +319,7 @@ Schema history is 20 Flyway migrations in
 | `V18` | Search and ranking indexes |
 | `V19` | Seed `diary/cya` |
 | `V20` | `post_revision` and `post.revision`: edit history |
+| `V21` | `post_attachment`: files attached to posts |
 
 ## 8. Multi-Domain Design
 
@@ -396,8 +405,12 @@ decision log.
 
 | Exception | Status |
 |---|---|
-| `EntityNotFoundException` (including an unknown `X-Domain`) | 404 |
+| `NotFoundException` (including an unknown `X-Domain`) | 404 |
 | `ForbiddenOperationException` (ownership check failed) | 403 |
+| `InvalidRequestException` (a rule bean validation can't express, e.g. an empty file) | 400 |
+| `ConflictException` (e.g. a post's 11th attachment) | 409 |
+| `FileTooLargeException`, and `MaxUploadSizeExceededException` past the multipart ceiling | 413 |
+| `UnsupportedFileTypeException` (not PNG, JPEG or WebP by its bytes) | 415 |
 | `MethodArgumentNotValidException` (bean validation) | 400, with per-field errors |
 | `DataIntegrityViolationException` (unique/FK/check violation) | 409 |
 | Missing required header (e.g. `X-Domain`) | 400 (Spring default) |

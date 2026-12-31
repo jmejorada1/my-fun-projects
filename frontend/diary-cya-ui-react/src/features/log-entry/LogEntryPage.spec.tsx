@@ -11,12 +11,14 @@ import {
   MOM,
   SAM,
   WORK,
+  attachment,
   diaryEntry,
   diaryResponse,
   diaryResponses,
   pageResponse,
   postJson,
   replyJson,
+  pngFile,
   resourceJson,
 } from '../../test/fixtures';
 import { LogEntryPage } from './LogEntryPage';
@@ -67,10 +69,10 @@ describe('LogEntryPage', () => {
     await save(user);
 
     expect(await screen.findByText('Timeline page')).toBeInTheDocument();
-    const { url, init } = fetchCall(fetchMock, 3);
+    const { url, init } = fetchCall(fetchMock, 4);
     expect(url).toMatch(/\/resources\/10\/posts$/);
     expect(init.method).toBe('POST');
-    const body = sentBody(fetchMock, 3);
+    const body = sentBody(fetchMock, 4);
     expect(body).toEqual({
       userId: ALICE.id,
       bodyText: 'Rejected the PR',
@@ -106,7 +108,7 @@ describe('LogEntryPage', () => {
       'aria-invalid',
       'true',
     );
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 
   it('saves every field of a full, back-dated entry', async () => {
@@ -136,7 +138,7 @@ describe('LogEntryPage', () => {
     await save(user);
 
     await screen.findByText('Timeline page');
-    const { data } = sentBody(fetchMock, 3);
+    const { data } = sentBody(fetchMock, 4);
     expect(data).toEqual({
       schemaVersion: 1,
       kind: 'entry',
@@ -192,8 +194,8 @@ describe('LogEntryPage', () => {
     await save(user);
 
     await screen.findByText('Timeline page');
-    expect(sentBody(fetchMock, 3).data).toMatchObject({ source: 'firsthand' });
-    expect(sentBody(fetchMock, 3).data).not.toHaveProperty('toldById');
+    expect(sentBody(fetchMock, 4).data).toMatchObject({ source: 'firsthand' });
+    expect(sentBody(fetchMock, 4).data).not.toHaveProperty('toldById');
   });
 
   it('adds a new person inline, retrying a taken name with a suffix', async () => {
@@ -209,17 +211,17 @@ describe('LogEntryPage', () => {
     await user.click(screen.getByRole('button', { name: 'Add' }));
 
     expect(await screen.findByText('Alex · Family')).toBeInTheDocument();
-    expect(sentBody(fetchMock, 3)).toEqual({
+    expect(sentBody(fetchMock, 4)).toEqual({
       name: 'alex',
       displayName: 'Alex',
       categoryId: FAMILY.id,
     });
-    expect(sentBody(fetchMock, 4).name).toBe('alex-2');
+    expect(sentBody(fetchMock, 5).name).toBe('alex-2');
 
     await user.type(screen.getByLabelText('What happened, as facts'), 'Snapped at dinner');
     await save(user);
     await screen.findByText('Timeline page');
-    expect(fetchCall(fetchMock, 5).url).toMatch(/\/resources\/20\/posts$/);
+    expect(fetchCall(fetchMock, 6).url).toMatch(/\/resources\/20\/posts$/);
   });
 
   it('offers no add for a name that already exists', async () => {
@@ -237,7 +239,7 @@ describe('LogEntryPage', () => {
     await user.click(screen.getByRole('button', { name: 'Add' }));
 
     expect(screen.getByRole('alert')).toHaveTextContent('Pick a context for the new person.');
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 
   it('shows why adding a person failed', async () => {
@@ -289,11 +291,16 @@ describe('LogEntryPage', () => {
 
     respond(created());
     expect(await screen.findByText('Timeline page')).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(fetchMock).toHaveBeenCalledTimes(5);
   });
 
   it('shows why people could not load', async () => {
-    stubFetch(jsonResponse({ detail: 'Server error' }, 500), jsonResponse([]), pageResponse([]));
+    stubFetch(
+      jsonResponse({ detail: 'Server error' }, 500),
+      jsonResponse([]),
+      pageResponse([]),
+      pageResponse([]),
+    );
     render(
       <MemoryRouter>
         <LogEntryPage />
@@ -308,6 +315,7 @@ describe('LogEntryPage', () => {
     stubFetch(
       pageResponse([resourceJson({ ...ALEX, displayName: markup })]),
       jsonResponse([WORK]),
+      pageResponse([]),
       pageResponse([]),
     );
     render(
@@ -340,11 +348,11 @@ describe('LogEntryPage', () => {
       await save(user);
 
       expect(await screen.findByText('Timeline page')).toBeInTheDocument();
-      const entryBody = sentBody(fetchMock, 3);
-      const reply = fetchCall(fetchMock, 4);
+      const entryBody = sentBody(fetchMock, 4);
+      const reply = fetchCall(fetchMock, 5);
       expect(reply.url).toMatch(/\/posts\/99\/replies$/);
       expect(reply.init.method).toBe('POST');
-      expect(sentBody(fetchMock, 4)).toEqual({
+      expect(sentBody(fetchMock, 5)).toEqual({
         userId: ALICE.id,
         bodyText: 'Snapped back',
         data: {
@@ -364,7 +372,7 @@ describe('LogEntryPage', () => {
       await save(user);
 
       expect(await screen.findByText('Timeline page')).toBeInTheDocument();
-      expect(fetchMock).toHaveBeenCalledTimes(4);
+      expect(fetchMock).toHaveBeenCalledTimes(5);
     });
 
     it('needs its text once it has tags, and saves nothing', async () => {
@@ -375,7 +383,7 @@ describe('LogEntryPage', () => {
       await save(user);
 
       expect(screen.getByText('Describe what you did, or remove its tags.')).toBeInTheDocument();
-      expect(fetchMock).toHaveBeenCalledTimes(3);
+      expect(fetchMock).toHaveBeenCalledTimes(4);
     });
 
     it('keeps the entry and offers a retry when the response fails to save', async () => {
@@ -400,9 +408,9 @@ describe('LogEntryPage', () => {
       await user.click(screen.getByRole('button', { name: 'Retry saving my response' }));
 
       expect(await screen.findByText('Timeline page')).toBeInTheDocument();
-      expect(fetchMock).toHaveBeenCalledTimes(6);
-      expect(fetchCall(fetchMock, 5).url).toMatch(/\/posts\/99\/replies$/);
-      expect(sentBody(fetchMock, 5)).toEqual(sentBody(fetchMock, 4));
+      expect(fetchMock).toHaveBeenCalledTimes(7);
+      expect(fetchCall(fetchMock, 6).url).toMatch(/\/posts\/99\/replies$/);
+      expect(sentBody(fetchMock, 6)).toEqual(sentBody(fetchMock, 5));
     });
   });
 
@@ -450,5 +458,109 @@ describe('LogEntryPage', () => {
 
       expect(screen.queryByText(/Lessons from earlier incidents/)).not.toBeInTheDocument();
     });
+  });
+});
+
+describe('LogEntryPage screenshots', () => {
+  beforeEach(() => {
+    setCurrentUser(ALICE);
+  });
+
+  async function fillEntry(user: UserEvent) {
+    await pick(user, 'Who did it', 'Alex');
+    await user.type(screen.getByLabelText('What happened, as facts'), 'Rejected the PR');
+  }
+
+  const uploadedName = (fetchMock: ReturnType<typeof stubFetch>, n: number) =>
+    ((fetchCall(fetchMock, n).init.body as FormData).get('file') as File).name;
+
+  it('attaches the picked screenshots once the entry is saved', async () => {
+    const { user, fetchMock } = renderLogEntry(
+      created(),
+      jsonResponse(attachment(), 201),
+      jsonResponse(attachment(), 201),
+    );
+    await fillEntry(user);
+    await user.upload(screen.getByLabelText('Choose screenshots'), [
+      pngFile('first.png'),
+      pngFile('second.png'),
+    ]);
+    await screen.findByRole('list', { name: 'Screenshots to attach' });
+
+    await save(user);
+
+    expect(await screen.findByText('Timeline page')).toBeInTheDocument();
+    expect(fetchCall(fetchMock, 4).url).toMatch(/\/resources\/10\/posts$/);
+    expect(fetchCall(fetchMock, 5).url).toMatch(/\/posts\/99\/attachments$/);
+    expect(fetchCall(fetchMock, 5).init.method).toBe('POST');
+    expect(uploadedName(fetchMock, 5)).toBe('first.png');
+    expect(uploadedName(fetchMock, 6)).toBe('second.png');
+  });
+
+  it('attaches a pasted screenshot', async () => {
+    const { user, fetchMock } = renderLogEntry(created(), jsonResponse(attachment(), 201));
+    await fillEntry(user);
+
+    fireEvent.paste(screen.getByLabelText('What happened, as facts'), {
+      clipboardData: { files: [pngFile('image.png')] },
+    });
+    await screen.findByRole('list', { name: 'Screenshots to attach' });
+    await save(user);
+
+    expect(await screen.findByText('Timeline page')).toBeInTheDocument();
+    expect(uploadedName(fetchMock, 5)).toBe('image.png');
+  });
+
+  it('keeps the entry and retries only the screenshots when an upload fails', async () => {
+    const { user, fetchMock } = renderLogEntry(
+      created(),
+      jsonResponse({ detail: 'Database busy' }, 503),
+      jsonResponse(attachment(), 201),
+    );
+    await fillEntry(user);
+    await user.upload(screen.getByLabelText('Choose screenshots'), [pngFile('proof.png')]);
+    await screen.findByRole('list', { name: 'Screenshots to attach' });
+    await save(user);
+
+    expect(await screen.findByRole('heading', { name: 'Entry saved' })).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'The entry is saved, but 1 screenshot isn’t: Database busy',
+    );
+    expect(screen.getByRole('list', { name: 'Screenshots not attached yet' })).toHaveTextContent(
+      'proof.png',
+    );
+    expect(screen.getByRole('link', { name: 'Open the entry' })).toHaveAttribute(
+      'href',
+      '/entries/99',
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Retry uploading the screenshot' }));
+
+    expect(await screen.findByText('Timeline page')).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(7);
+    expect(fetchCall(fetchMock, 6).url).toMatch(/\/posts\/99\/attachments$/);
+    expect(uploadedName(fetchMock, 6)).toBe('proof.png');
+  });
+
+  it('shows a failed screenshot and a failed response together, each with its own retry', async () => {
+    const { user } = renderLogEntry(
+      created(),
+      jsonResponse({ detail: 'Too big' }, 413),
+      jsonResponse({ detail: 'Database busy' }, 503),
+    );
+    await fillEntry(user);
+    await user.upload(screen.getByLabelText('Choose screenshots'), [pngFile('proof.png')]);
+    await screen.findByRole('list', { name: 'Screenshots to attach' });
+    await user.click(screen.getByText('My response'));
+    await user.type(screen.getByLabelText('What I did or said'), 'Said nothing');
+    await save(user);
+
+    const alerts = await screen.findAllByRole('alert');
+    expect(alerts.map((a) => a.textContent)).toEqual([
+      'The entry is saved, but 1 screenshot isn’t: Too big',
+      'The entry is saved, but “My response” isn’t: Database busy',
+    ]);
+    expect(screen.getByRole('button', { name: 'Retry uploading the screenshot' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Retry saving my response' })).toBeVisible();
   });
 });

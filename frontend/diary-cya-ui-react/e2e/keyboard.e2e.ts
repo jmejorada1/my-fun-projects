@@ -42,7 +42,17 @@ test('the filters can be reached and cleared with the keyboard', async ({ page, 
     await page.keyboard.press('Enter');
   }
 
-  for (const name of ['Person', 'Context', 'Category', 'From', 'To']) {
+  for (const name of [
+    'Person',
+    'Context',
+    'Category',
+    'Response tag',
+    'Outcome',
+    'Status',
+    'Screenshots',
+    'From',
+    'To',
+  ]) {
     await tabTo(page, page.getByLabel(name, { exact: true }));
   }
   await tabTo(page, page.getByRole('button', { name: 'Clear filters' }));

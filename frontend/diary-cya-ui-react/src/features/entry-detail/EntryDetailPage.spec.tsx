@@ -1,6 +1,7 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setCurrentUser } from '../../core/session';
 import { formatDateTime } from '../../diary/entry-fields';
 import { fetchCall, jsonResponse, stubFetch } from '../../test/fetch';
@@ -9,6 +10,7 @@ import {
   ALICE,
   MOM,
   SAM,
+  attachment,
   diaryEntry,
   diaryResponse,
   diaryResponses,
@@ -117,14 +119,14 @@ describe('EntryDetailPage', () => {
     expect(within(first!).getByText('What happened')).toBeInTheDocument();
     expect(within(first!).getByText('Rejected the PR')).toBeInTheDocument();
     expect(within(first!).queryByText('Severity')).not.toBeInTheDocument();
-    expect(fetchCall(fetchMock, 3).url).toMatch(/\/posts\/5\/revisions$/);
+    expect(fetchCall(fetchMock, 4).url).toMatch(/\/posts\/5\/revisions$/);
   });
 
   it('says there are no edits yet, without asking for revisions', async () => {
     const fetchMock = renderDetail(1, [postJson(diaryEntry({ id: 1 }))]);
 
     expect(await screen.findByText(/No edits yet/)).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
     expect(screen.queryByText('Last edited')).not.toBeInTheDocument();
   });
 
@@ -281,8 +283,8 @@ describe('EntryDetailPage responses', () => {
     expect(within(versions).getByRole('heading', { name: 'Version 1' })).toBeInTheDocument();
     expect(within(versions).getByText('Tags')).toBeInTheDocument();
     expect(within(versions).getByText('Outcome')).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledTimes(4);
-    expect(fetchCall(fetchMock, 3).url).toMatch(/\/posts\/61\/revisions$/);
+    expect(fetchMock).toHaveBeenCalledTimes(5);
+    expect(fetchCall(fetchMock, 4).url).toMatch(/\/posts\/61\/revisions$/);
   });
 
   it('shows why a response’s history could not load', async () => {
@@ -307,5 +309,74 @@ describe('EntryDetailPage responses', () => {
     expect(await screen.findByText('<img src=x onerror=alert(1)>')).toBeInTheDocument();
     expect(screen.getByText('<script>1</script>')).toBeInTheDocument();
     expect(document.querySelector('img, b, i, script')).toBeNull();
+  });
+});
+
+describe('EntryDetailPage screenshots', () => {
+  const entry = diaryEntry({ id: 5, bodyText: 'Rejected the PR' });
+  const reply = diaryResponse({ id: 61, entryId: 5 }, { occurredAt: '2026-11-21T14:00:00Z' });
+  const onEntry = attachment({ id: 1, postId: 5, originalFilename: 'standup.png' });
+  const onReply = attachment({ id: 2, postId: 61, originalFilename: 'email.png' });
+  const png = () => new Response(new Uint8Array([0x89, 0x50, 0x4e, 0x47]));
+
+  beforeEach(() => {
+    setCurrentUser(ALICE);
+    vi.spyOn(URL, 'createObjectURL').mockImplementation(() => 'blob:test');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  function renderWithScreenshots(...more: Response[]) {
+    const fetchMock = stubFetch(
+      ...diaryResponses({
+        posts: [postJson(entry), replyJson(reply)],
+        attachments: [onEntry, onReply],
+      }),
+      png(),
+      png(),
+      ...more,
+    );
+    render(
+      <MemoryRouter initialEntries={['/entries/5']}>
+        <Routes>
+          <Route path="/entries/:id" element={<EntryDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    return { user: userEvent.setup(), fetchMock };
+  }
+
+  it("shows the entry's screenshots and each response's, with their hashes", async () => {
+    renderWithScreenshots();
+
+    const entryShots = await screen.findByRole('list', { name: 'Screenshots of the entry' });
+    expect(
+      await within(entryShots).findByRole('img', { name: 'Screenshot: standup.png' }),
+    ).toBeInTheDocument();
+    expect(entryShots).toHaveTextContent(onEntry.sha256);
+    const replyShots = screen.getByRole('list', {
+      name: `Screenshots of the response: ${formatDateTime(reply.data.occurredAt)}`,
+    });
+    expect(
+      await within(replyShots).findByRole('img', { name: 'Screenshot: email.png' }),
+    ).toBeInTheDocument();
+  });
+
+  it('removes a screenshot after the warning', async () => {
+    const { user, fetchMock } = renderWithScreenshots(new Response(null, { status: 204 }));
+    await screen.findByRole('img', { name: 'Screenshot: standup.png' });
+
+    await user.click(screen.getByRole('button', { name: 'Remove screenshot: standup.png' }));
+    await user.click(screen.getByRole('button', { name: 'Remove screenshot' }));
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('list', { name: 'Screenshots of the entry' }),
+      ).not.toBeInTheDocument(),
+    );
+    const call = fetchCall(fetchMock, 6);
+    expect(call.url).toMatch(/\/attachments\/1$/);
+    expect(call.init.method).toBe('DELETE');
   });
 });

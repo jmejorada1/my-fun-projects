@@ -6,9 +6,11 @@ import { setCurrentUser } from '../../core/session';
 import { fetchCall, jsonResponse, stubFetch } from '../../test/fetch';
 import {
   ALICE,
+  attachment,
   diaryEntry,
   diaryResponse,
   diaryResponses,
+  pngFile,
   postJson,
   replyJson,
 } from '../../test/fixtures';
@@ -41,7 +43,7 @@ function renderPage(path: string, ...more: Response[]) {
 }
 
 const sentBody = (fetchMock: ReturnType<typeof stubFetch>) =>
-  JSON.parse(String(fetchCall(fetchMock, 3).init.body));
+  JSON.parse(String(fetchCall(fetchMock, 4).init.body));
 const submit = (user: UserEvent, name: string) => user.click(screen.getByRole('button', { name }));
 
 describe('ResponsePage', () => {
@@ -66,7 +68,7 @@ describe('ResponsePage', () => {
     await submit(user, 'Save response');
 
     expect(await screen.findByText('Entry detail page')).toBeInTheDocument();
-    const { url, init } = fetchCall(fetchMock, 3);
+    const { url, init } = fetchCall(fetchMock, 4);
     expect(url).toMatch(/\/posts\/5\/replies$/);
     expect(init.method).toBe('POST');
     const body = sentBody(fetchMock);
@@ -106,7 +108,7 @@ describe('ResponsePage', () => {
     await submit(user, 'Save response');
 
     expect(screen.getByText('Describe what you did or said.')).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 
   it('adds an outcome to a saved response, sending its whole data back', async () => {
@@ -120,7 +122,7 @@ describe('ResponsePage', () => {
     await submit(user, 'Save changes');
 
     expect(await screen.findByText('Entry detail page')).toBeInTheDocument();
-    const { url, init } = fetchCall(fetchMock, 3);
+    const { url, init } = fetchCall(fetchMock, 4);
     expect(url).toMatch(/\/posts\/50$/);
     expect(init.method).toBe('PATCH');
     expect(sentBody(fetchMock)).toEqual({
@@ -151,5 +153,50 @@ describe('ResponsePage', () => {
     renderPage(path);
 
     expect(await screen.findByRole('heading', { name: 'Entry not found' })).toBeInTheDocument();
+  });
+});
+
+describe('ResponsePage screenshots', () => {
+  beforeEach(() => {
+    setCurrentUser(ALICE);
+  });
+
+  it('attaches the picked screenshots to the new response', async () => {
+    const { user, fetchMock } = renderPage(
+      '/entries/5/responses/new',
+      jsonResponse(replyJson(diaryResponse({ id: 77, entryId: 5 })), 201),
+      jsonResponse(attachment(), 201),
+    );
+    await user.type(await screen.findByLabelText('What I did or said, as facts'), 'Reported it');
+    await user.upload(screen.getByLabelText('Choose screenshots'), [pngFile('report.png')]);
+    await screen.findByRole('list', { name: 'Screenshots to attach' });
+
+    await submit(user, 'Save response');
+
+    expect(await screen.findByText('Entry detail page')).toBeInTheDocument();
+    expect(fetchCall(fetchMock, 4).url).toMatch(/\/posts\/5\/replies$/);
+    expect(fetchCall(fetchMock, 5).url).toMatch(/\/posts\/77\/attachments$/);
+  });
+
+  it('attaches to the response being edited, and keeps it if an upload fails', async () => {
+    const { user, fetchMock } = renderPage(
+      '/entries/5/responses/50/edit',
+      jsonResponse(replyJson(anger)),
+      jsonResponse({ detail: 'Database busy' }, 503),
+    );
+    await user.upload(await screen.findByLabelText('Choose screenshots'), [pngFile('a.png')]);
+    await screen.findByRole('list', { name: 'Screenshots to attach' });
+
+    await submit(user, 'Save changes');
+
+    expect(await screen.findByRole('heading', { name: 'Changes saved' })).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'The response is saved, but 1 screenshot isn’t: Database busy',
+    );
+    expect(fetchCall(fetchMock, 5).url).toMatch(/\/posts\/50\/attachments$/);
+    expect(screen.getByRole('link', { name: 'Open the entry' })).toHaveAttribute(
+      'href',
+      '/entries/5',
+    );
   });
 });

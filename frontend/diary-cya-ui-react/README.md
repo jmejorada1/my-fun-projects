@@ -46,9 +46,9 @@ Check every box before you log a real incident:
       test entry, and check that the entry comes back with the same
       recorded time.
 
-Keep screenshots in a private folder until the diary can attach them.
-Their upload time will be later than the entry's, and the diary shows
-that honestly.
+Screenshots kept in a private folder before the diary could attach
+them can go on their entries now. Their upload time will be later than
+the entry's, and the diary shows that honestly.
 
 ## Backups and restore
 

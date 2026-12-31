@@ -7,6 +7,7 @@ import {
   expectNoHorizontalScroll,
   reportAccessibility,
 } from './support/screens.ts';
+import { screenshotPng } from './support/images.ts';
 
 /** Fits the screen, records axe results and a screenshot, in light and dark. */
 async function checkScreen(page: Page, testInfo: TestInfo, name: string): Promise<void> {
@@ -165,4 +166,46 @@ test('add response screen', async ({ page, api }, testInfo) => {
   await page.getByLabel('Its group').selectOption({ label: 'New group…' });
   await expect(page.getByLabel('Reported or escalated to')).toBeVisible();
   await checkScreen(page, testInfo, 'add-response');
+});
+
+test('entry detail screen, with screenshots', async ({ page, api }, testInfo) => {
+  const person = await api.createPerson(uniqueName('Alex Rivera'));
+  const body = 'Deleted my review comments from the pull request.';
+  const occurredAt = daysAgo(1).toISOString();
+  const { id } = await api.createEntry(person, body, { occurredAt });
+  await api.attach(id, 'Screenshot 2026-12-23 at 10.14.02.png', screenshotPng(1));
+  await api.attach(id, 'review-history.png', screenshotPng(2, 1280, 720));
+  const { id: response } = await api.createResponse(id, 'Asked about it in the team channel.', {
+    occurredAt,
+    tags: ['honesty'],
+  });
+  await api.attach(response, 'channel.png', screenshotPng(3, 390, 844));
+  await signIn(page, api.user);
+  await openEntry(page, body);
+  await expect(page.getByRole('img', { name: /^Screenshot: / })).toHaveCount(3);
+  await checkScreen(page, testInfo, 'entry-detail-screenshots');
+});
+
+test('log entry screen, with screenshots picked and one refused', async ({
+  page,
+  api,
+}, testInfo) => {
+  const person = await api.createPerson(uniqueName('Alex Rivera'));
+  await signIn(page, api.user);
+  await page.goto('/entries/new');
+  await pickPerson(page, 'Who did it', person);
+  await page.getByLabel('Choose screenshots').setInputFiles([
+    {
+      name: 'Screenshot 2026-12-23 at 10.14.02.png',
+      mimeType: 'image/png',
+      buffer: screenshotPng(4),
+    },
+    { name: 'chat.png', mimeType: 'image/png', buffer: screenshotPng(5, 390, 844) },
+    { name: 'logo.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg/>') },
+  ]);
+  await expect(
+    page.getByRole('list', { name: 'Screenshots to attach' }).getByRole('listitem'),
+  ).toHaveCount(2);
+  await expect(page.getByRole('alert')).toContainText('logo.svg');
+  await checkScreen(page, testInfo, 'log-entry-screenshots');
 });

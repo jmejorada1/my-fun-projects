@@ -9,6 +9,7 @@ import {
   ALICE,
   MOM,
   SAM,
+  attachment,
   diaryEntry,
   diaryResponse,
   diaryResponses,
@@ -156,11 +157,11 @@ describe('TimelinePage', () => {
     const dialog = screen.getByRole('alertdialog', { name: DELETE_TITLE });
     expect(dialog).toHaveTextContent(DELETE_WARNING);
     expect(DELETE_WARNING).toMatch(/weaker evidence/);
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
     await user.click(within(dialog).getByRole('button', { name: 'Delete entry' }));
 
     await vi.waitFor(() => expect(screen.queryByText('Fine dinner')).not.toBeInTheDocument());
-    const { url, init } = fetchCall(fetchMock, 3);
+    const { url, init } = fetchCall(fetchMock, 4);
     expect(url).toMatch(/\/posts\/3$/);
     expect(init.method).toBe('DELETE');
     expect(bodies()).toHaveLength(2);
@@ -175,7 +176,7 @@ describe('TimelinePage', () => {
 
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(screen.getByText('Fine dinner')).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 
   it('shows why a delete failed and keeps the entry', async () => {
@@ -204,7 +205,7 @@ describe('TimelinePage', () => {
 
     respond(new Response(null, { status: 204 }));
     await vi.waitFor(() => expect(screen.queryByText('Fine dinner')).not.toBeInTheDocument());
-    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(fetchMock).toHaveBeenCalledTimes(5);
   });
 
   it('shows the extra details under "More"', async () => {
@@ -432,7 +433,12 @@ describe('TimelinePage', () => {
   });
 
   it('shows why the diary could not load', async () => {
-    stubFetch(jsonResponse({ detail: 'Unknown domain' }, 400), jsonResponse([]), pageResponse([]));
+    stubFetch(
+      jsonResponse({ detail: 'Unknown domain' }, 400),
+      jsonResponse([]),
+      pageResponse([]),
+      pageResponse([]),
+    );
     render(
       <MemoryRouter>
         <TimelinePage />
@@ -441,5 +447,50 @@ describe('TimelinePage', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Unknown domain');
     expect(screen.queryByText('Loading…')).not.toBeInTheDocument();
+  });
+});
+
+describe('TimelinePage screenshots', () => {
+  beforeEach(() => {
+    setCurrentUser(ALICE);
+  });
+
+  function renderWithEvidence() {
+    const reply = diaryResponse({ id: 21, entryId: alexHostile.id });
+    const attachments = [
+      attachment({ id: 1, postId: alexChat.id }),
+      attachment({ id: 2, postId: alexHostile.id }),
+      attachment({ id: 3, postId: reply.id }),
+    ];
+    stubFetch(
+      ...diaryResponses({ posts: [...ENTRIES.map(postJson), replyJson(reply)], attachments }),
+    );
+    render(
+      <MemoryRouter>
+        <TimelinePage />
+      </MemoryRouter>,
+    );
+    return userEvent.setup();
+  }
+
+  it("counts each entry's screenshots, with its responses'", async () => {
+    renderWithEvidence();
+
+    await screen.findByText('Shouted at me');
+    expect(within(cardFor('Shouted at me')).getByText('2 screenshots')).toBeInTheDocument();
+    expect(
+      within(cardFor('Dismissed my design in standup')).getByText('1 screenshot'),
+    ).toBeInTheDocument();
+    expect(within(cardFor('Fine dinner')).queryByText(/screenshot/)).not.toBeInTheDocument();
+  });
+
+  it('shows only entries with screenshots', async () => {
+    const user = renderWithEvidence();
+    await screen.findByText('Shouted at me');
+
+    await user.selectOptions(screen.getByLabelText('Screenshots'), 'with');
+
+    expect(bodies()).toEqual(['Shouted at me', 'Dismissed my design in standup']);
+    expect(screen.getByRole('status')).toHaveTextContent('Showing 2 of 3 entries.');
   });
 });
