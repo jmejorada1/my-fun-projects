@@ -49,7 +49,7 @@ service and quality-gate component `diary-ui-react`, port variable
 | [4. Log entries and the timeline](#phase-4-log-entries-and-the-timeline) | Log, list, filter and delete entries | Parts of [T11–T14, T17](spec.md#6-implementation-tasks) | No | — | **Starts** (append-only) | Implemented, manual checks pending |
 | [5. Editing and history](#phase-5-editing-and-history) | Editable `data`, revisions, entry detail | [T3](spec.md#6-implementation-tasks), parts of [T6, T11, T14, T15](spec.md#6-implementation-tasks) | Yes | `V20` | Edits leave history | Implemented; manual checks automated in Playwright |
 | [6. Responses and tags](#phase-6-responses-and-tags) | Responses, tag groups, status, outcomes, lessons | [T12](spec.md#6-implementation-tasks), parts of [T11, T13–T15](spec.md#6-implementation-tasks) | No | — | Full entry model, responses tracked | Implemented; manual checks automated in Playwright |
-| [7. Screenshots](#phase-7-screenshots) | Attachments in the API and the UI | [T4, T5](spec.md#6-implementation-tasks), parts of [T6, T11, T13–T15](spec.md#6-implementation-tasks) | Yes | `V21` | Evidence | Implemented, in review; checks 1–3 automated in Playwright, check 4 pending ([next steps](#phase-7-status-and-next-steps)) |
+| [7. Screenshots](#phase-7-screenshots) | Attachments in the API and the UI | [T4, T5](spec.md#6-implementation-tasks), parts of [T6, T11, T13–T15](spec.md#6-implementation-tasks) | Yes | `V21` | Evidence | Implemented, in review; checks 1–3 automated in Playwright, check 4 in the e2e run; real-stack round trip pending ([next steps](#phase-7-status-and-next-steps)) |
 | [8. People and rename](#phase-8-people-and-rename) | People pages with counts and lessons, renaming a person | [T2](spec.md#6-implementation-tasks), parts of [T11, T15, T17](spec.md#6-implementation-tasks) | Yes | — | Phase 1 complete | **Next** |
 
 [Task coverage](#task-coverage) shows where each part of every spec task
@@ -607,7 +607,8 @@ their SHA-256 ([R5, N3](spec.md#2-requirements-traceability),
   a failed upload offers a retry and keeps the entry.
 
 **Manual checks**, the first three each a Playwright test in
-`frontend/diary-cya-ui-react/e2e/screenshots.e2e.ts`:
+`frontend/diary-cya-ui-react/e2e/screenshots.e2e.ts`, the fourth a
+script the e2e run calls:
 
 1. Paste a screenshot (Ctrl+Shift+Cmd+4) into a new entry and save. The
    hash in the UI matches `shasum -a 256` of the original file. "a
@@ -623,9 +624,13 @@ their SHA-256 ([R5, N3](spec.md#2-requirements-traceability),
    reads the headers of the response the browser gets.
 4. Backup, wipe and restore: attachment hashes, revisions and
    recorded-at times all match (the full [T8](spec.md#6-implementation-tasks)
-   round trip). Still manual: `db-backup.sh` and `db-restore.sh` work
-   only on the real Compose project, not the throwaway one the
-   Playwright tests use.
+   round trip). `scripts/db-verify-backup.sh` does it: it takes a
+   snapshot, backs up with `db-backup.sh`, restores with `db-restore.sh`
+   and compares. After a full Playwright run, `e2e-diary-react.sh` runs
+   it on the throwaway stack's data (`COMPOSE_PROJECT_NAME` points the
+   DB scripts there), once into a scratch database and once with
+   `--wipe`, into a fresh volume. On the real stack, the default
+   (scratch database) leaves `posts-db` alone.
 
 **Done when:** a screenshot can be attached, viewed, verified by hash,
 and survives a restore.
@@ -664,7 +669,8 @@ Choices the spec left open, made while building this phase:
 [PR #47](https://github.com/jmejorada1/my-fun-projects/pull/47). Every
 CI check passes (coverage gate, Playwright, hook tests, security scan).
 Not merged. The real stack still runs the Phase 6 API, so its database
-has no `post_attachment` table yet. Check 4 hasn't been done.
+has no `post_attachment` table yet. Check 4 is now automated in the e2e
+run (added after the CI run above), but hasn't run on the real stack.
 
 **Next steps**, in order, from the repo root:
 
@@ -679,33 +685,22 @@ has no `post_attachment` table yet. Check 4 hasn't been done.
    ./scripts/docker-reload.sh diary-react
    ```
 
-3. Check 4, the backup round trip. First make sure the diary has at
-   least one screenshot and one edited entry or response, so there are
-   hashes and revisions to compare. Then take a snapshot of every post's
-   revision and recorded time, every revision, and every attachment's
-   hash and size, in every domain, since a restore replaces them all:
+3. Check 4 on the real stack. It needs at least one screenshot and one
+   edited entry or response, and refuses to run without them, so add
+   those first if the diary has none. Then:
 
    ```bash
-   snapshot() {
-     docker compose exec -T postgres psql -U postgres -d posts-db -XtA -c "
-       SELECT 'post', id, revision, created_at FROM posts.post
-       UNION ALL SELECT 'revision', post_id, revision_number, created_at FROM posts.post_revision
-       UNION ALL SELECT 'attachment ' || sha256, post_id, size_bytes, created_at FROM posts.post_attachment
-       ORDER BY 1, 2, 3"
-   }
-   snapshot > ~/before.txt
-   ./scripts/db-backup.sh                 # note the file it writes
-   ./scripts/docker-shutdown.sh --all     # the wipe; it backs up first too
-   ./scripts/docker-run.sh
-   ./scripts/db-restore.sh <that file>
-   snapshot > ~/after.txt
-   diff ~/before.txt ~/after.txt          # prints nothing when they match
+   ./scripts/db-verify-backup.sh
    ```
 
-   Keep the snapshots outside the repo: it's public, and they describe
-   real data. Then open an entry with a screenshot: the image shows,
-   with the same hash. Mark check 4 done in the
-   [overview](#phase-overview), and delete the snapshots.
+   It backs up, restores the dump into a scratch database, compares
+   every post's revision and recorded time, every revision, and every
+   screenshot's hash and size, in every domain, then drops the scratch
+   database. `posts-db` isn't touched, and the snapshots go in a temp
+   folder it deletes. Then open an entry with a screenshot: the image
+   shows, with the same hash. Mark check 4 done in the
+   [overview](#phase-overview). (`--wipe` restores into a fresh volume
+   instead; the e2e run already does that on throwaway data.)
 4. Start [Phase 8](#phase-8-people-and-rename).
 
 **Optional follow-up:** the axe screen checks can flag contrast on a

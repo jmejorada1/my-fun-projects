@@ -64,6 +64,7 @@ script from the repo root.
 | `./scripts/docker-clean-rebuild.sh [-y] [--force] [run args]` | Hard-clean, then `build --no-cache`, then `docker-run.sh` with the remaining args. Leaves Docker's global build cache alone (`docker builder prune -f` clears it). |
 | `./scripts/db-backup.sh` | Dumps the whole database into `BACKUP_DIR` and keeps the newest 10. |
 | `./scripts/db-restore.sh <file> [-y]` | Replaces the whole database with a dump from `db-backup.sh`. Asks for confirmation unless `-y`. |
+| `./scripts/db-verify-backup.sh [--wipe [-y]]` | Backs up, restores the dump into a scratch database and checks nothing changed. `--wipe` restores into a fresh volume instead. |
 | `./scripts/docker-load-bigotry-data.sh`, `docker-load-standard-data.sh` | Seed one domain without starting the frontend. See the [data loader docs](backend/imdb-data-python/README.md#running-with-docker). |
 
 Default URLs:
@@ -98,7 +99,11 @@ mode `600`) to `BACKUP_DIR`, which defaults to `~/my-fun-projects-backups`
 and must be outside the repo. It keeps the newest 10. Postgres must be
 running. `./scripts/db-restore.sh <file>` puts one back: it restores into
 a scratch database first and swaps it in only if that works, stopping
-`posts` for the swap.
+`posts` for the swap. `./scripts/db-verify-backup.sh` proves a backup
+restores whole: it compares post revisions and times, revisions and
+screenshot hashes before the backup and after restoring it into a
+scratch database, leaving `posts-db` alone. The e2e run also does it
+with `--wipe`, on its throwaway stack.
 
 `docker-shutdown.sh --all`, `docker-hard-clean.sh` and so
 `docker-clean-rebuild.sh` check before deleting the database volume. If

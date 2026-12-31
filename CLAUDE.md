@@ -56,6 +56,7 @@ not `docker-compose`).
 ./scripts/docker-clean-rebuild.sh [run args]    # hard-clean, build --no-cache, docker-run
 ./scripts/db-backup.sh                          # pg_dump into BACKUP_DIR, newest 10 kept
 ./scripts/db-restore.sh <file> [-y]             # replace the whole DB with a dump
+./scripts/db-verify-backup.sh [--wipe [-y]]     # backup round trip; default leaves posts-db alone
 docker compose run --rm imdb-loader --domain <imdb/bigotry|imdb/standard>
 docker compose run --rm bigotry-loader | standard-loader   # mock data ("tools" profile, not started by up)
 ```

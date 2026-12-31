@@ -78,7 +78,7 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
-          covered='^(frontend/diary-cya-ui-react/|backend/posts/|docker-compose\.yml$|scripts/quality/e2e-diary-react\.sh$|\.github/workflows/quality\.yml$)'
+          covered='^(frontend/diary-cya-ui-react/|backend/posts/|docker-compose\.yml$|scripts/quality/e2e-diary-react\.sh$|scripts/(db-[a-z-]+|lib-db)\.sh$|\.github/workflows/quality\.yml$)'
           if git diff --name-only "origin/$BASE_REF...HEAD" | grep -qE "$covered"; then
             echo "run=true" >>"$GITHUB_OUTPUT"
           else
